@@ -21,7 +21,7 @@ import { Pressable, View } from 'react-native'
 import { strings } from '../i18n/strings'
 import { Text } from './primitives'
 import { useTheme } from './theme'
-import { ACCENT_ORDER, ACCENTS, CONTROL_MIN_HEIGHT, type AccentName } from './tokens'
+import { ACCENT_ORDER, CONTROL_MIN_HEIGHT, type AccentName } from './tokens'
 
 export function AccentSwatches({
   accent,
@@ -55,7 +55,7 @@ export function AccentSwatches({
               alignItems: 'center',
               // A sunk well rather than nothing: an empty ring on a dark sheet
               // reads as a hole in the row, not as the ninth choice.
-              backgroundColor: isDefault ? theme.tintSunk : ACCENTS[name].fill,
+              backgroundColor: isDefault ? theme.tintSunk : theme.accent(name).fill,
               borderColor: selected ? theme.colors.text : theme.hairline,
               borderRadius: CONTROL_MIN_HEIGHT / 2,
               borderWidth: selected ? 3 : 1,

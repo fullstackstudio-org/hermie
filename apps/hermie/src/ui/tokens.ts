@@ -1,17 +1,27 @@
-// Design tokens. Everything visual resolves through here so that the compact
-// and regular shells cannot drift apart, and so a future theme is a data change.
+// Design tokens: the VOCABULARY, and everything in it that a colour preset does
+// not get a say in. Everything visual resolves through here so that the compact
+// and regular shells cannot drift apart.
 //
 // The values are the Liquid Glass direction from `design/liquid-glass-tokens.md`
 // and `design/liquid-glass.html`: floating glass panels over a coloured
-// wallpaper, a dark elevation ladder whose rungs are measurably apart, and blue
+// wallpaper, a dark elevation ladder whose rungs are measurably apart, and
 // bubble shades deliberately deeper than the platform default so white body text
 // keeps AA contrast.
 //
+// **The colours themselves are in `looks.ts`.** A palette is per PRESET and per
+// scheme — four looks, light and dark — so a single `lightColors` table here
+// would be a fifth palette that agrees with none of them. What stays here is the
+// shape of a palette (the role names, the rung names, the variant names), the
+// tokens no preset changes (spacing, radii, type, motion, geometry), and the
+// accent table every preset resolves its swatches from.
+//
 // Two things in here are not decoration and should not be "tidied":
 //
-//  - The dark rungs (`elevation`) are what the solid fallback falls back TO. A
-//    platform with no blur composites the same hierarchy out of flat colours, so
-//    a card on a panel on a wallpaper is still three distinguishable tones.
+//  - The rung NAMES (`ElevationRung`) are shared by light and dark so a component
+//    never branches on the theme to pick a surface, and each preset's ladder is
+//    what its solid fallback falls back TO. A platform with no blur composites
+//    the same hierarchy out of flat colours, so a card on a panel on a wallpaper
+//    is still three distinguishable tones.
 //  - `danger` is the FILL and `dangerText` is the readable one. They are not
 //    interchangeable and a `Text` always wants the second: the fill is chosen to
 //    carry white, so as ink on glass it fails AA in light mode. The Part-1
@@ -19,6 +29,8 @@
 //    and five older type names) are gone — see the CHANGELOG for the mapping.
 
 export type Scheme = 'light' | 'dark'
+
+export const SCHEMES: readonly Scheme[] = ['light', 'dark']
 
 /**
  * The colour roles a `Text` can ask for by name.
@@ -42,67 +54,27 @@ export type ColorRole =
 
 export type ColorScale = Record<ColorRole, string>
 
-export const lightColors: ColorScale = {
-  text: '#12151C',
-  textMuted: '#4B5462',
-  textFaint: '#586171',
-  onAccent: '#FFFFFF',
-  accent: '#1668E3',
-  accentText: '#0B57C4',
-  danger: '#C0293A',
-  dangerText: '#A81F30',
-  ok: '#1C8547',
-  okText: '#116038',
-  warnText: '#865600'
-}
-
-export const darkColors: ColorScale = {
-  text: '#F3F6FB',
-  textMuted: '#C8D2E0',
-  textFaint: '#CBD5E4',
-  onAccent: '#FFFFFF',
-  accent: '#2C7BEA',
-  accentText: '#B4D6FF',
-  danger: '#D8465A',
-  dangerText: '#FFC2CD',
-  ok: '#5CCB86',
-  okText: '#8FE3B0',
-  warnText: '#FFCB61'
-}
-
 /**
- * The dark elevation ladder, and the light rungs that share its names.
+ * The elevation ladder's rungs, shared by every preset and both schemes.
  *
  * The first dark pass read as one flat black field. Every surface now sits on a
- * named rung of one blue-slate ramp, each a measurable step lighter than the one
- * below it. The names are shared with light so a component never branches on the
- * theme to pick a surface.
+ * named rung of one ramp, each a measurable step away from the one below it — and
+ * the names are shared so a component never branches on the theme, or on the
+ * preset, to pick a surface. What each rung IS per preset is derived in
+ * `looks.ts`; what it MEANS is here:
+ *
+ *  - `e0` the wallpaper's own rung, which is what `Screen` fills with at depth 0
+ *  - `e1` a floating panel
+ *  - `e2` a list row, an inset group
+ *  - `e2s` a selected row — and a dark sheet
+ *  - `e3` an incoming bubble, and a light sheet
+ *  - `e3c` a machine card, one notch off the bubble
+ *  - `e3f` the composer and the header float
+ *  - `e4` a round control, a chip
  */
 export type ElevationRung = 'e0' | 'e1' | 'e2' | 'e2s' | 'e3' | 'e3c' | 'e3f' | 'e4'
 
 export type ElevationScale = Record<ElevationRung, string>
-
-export const lightElevation: ElevationScale = {
-  e0: '#DCE8FB',
-  e1: '#F4F8FE',
-  e2: '#EAF1FC',
-  e2s: '#E2EDFD',
-  e3: '#FFFFFF',
-  e3c: '#F7FAFE',
-  e3f: '#FDFEFF',
-  e4: '#FFFFFF'
-}
-
-export const darkElevation: ElevationScale = {
-  e0: '#0A1830',
-  e1: '#1C2A45',
-  e2: '#28385A',
-  e2s: '#334670',
-  e3: '#3E5480',
-  e3c: '#2F4066',
-  e3f: '#425A88',
-  e4: '#50699A'
-}
 
 /** 4pt scale. `space.md` is the default gap between unrelated blocks. */
 export const space = {
@@ -203,20 +175,6 @@ export type TypeToken = keyof typeof type
 export type PresenceState = 'online' | 'working' | 'needsInput' | 'offline'
 
 export type PresenceScale = Record<PresenceState, string>
-
-export const lightPresence: PresenceScale = {
-  online: '#20A24B',
-  working: '#1668E3',
-  needsInput: '#E09000',
-  offline: '#8A93A3'
-}
-
-export const darkPresence: PresenceScale = {
-  online: '#3ED374',
-  working: '#5AA4FF',
-  needsInput: '#FFB531',
-  offline: '#7E8798'
-}
 
 /** Bead diameters. 14 on a 48pt avatar, 9 inline in a header or the gateway card. */
 export const BEAD_SIZE = { avatar: 14, inline: 9, legend: 18 } as const
@@ -326,37 +284,20 @@ export const ACCENT_ORDER: readonly AccentName[] = [
   'slate'
 ]
 
-/** The soft tint a chat's colour lays under a selected row or an icon well. */
-export function accentSoft(name: AccentName, scheme: Scheme): string {
-  return withAlpha(ACCENTS[name].fill, scheme === 'dark' ? 0.26 : 0.13)
-}
-
 /**
- * Wallpapers: four, each with a light and a dark variant, all gradients.
+ * A wallpaper: the diagonal ramp the whole window sits on, plus its blooms.
  *
  * No image files — an app that ships wallpaper PNGs ships them at every scale
- * factor for every device. Dark wallpapers are deep but COLOURED; `#000000` is
- * not a wallpaper.
+ * factor for every device, and these are gradients. Dark wallpapers are deep but
+ * COLOURED; `#000000` is not a wallpaper.
  *
- * `base` is the diagonal ramp the whole window sits on. `blooms` are the soft
- * corner fields the mockup builds from radial gradients; React Native has no
- * radial gradient, so each one is drawn as a large circle of its colour fading
- * out along the diagonal (see `src/ui/glass/Wallpaper.tsx`).
+ * `base` is the ramp. `blooms` are the soft corner fields the mockup builds from
+ * radial gradients; React Native has no radial gradient, so each one is drawn as a
+ * full-bleed wash from its own corner (see `src/ui/glass/Wallpaper.tsx`).
  *
- * ### A wallpaper may name its own accent
- *
- * `accent` is what "Default" resolves to while that wallpaper is on. It exists for
- * exactly one reason: a wallpaper is the only setting a reader picks that is
- * supposed to change the whole COMPOSITION, and the outgoing bubble is the largest
- * saturated thing in that composition. A desaturated wallpaper with the stock blue
- * bubble on it is not a desaturated window; it is a grey window with a blue stripe
- * down one side.
- *
- * It only ever replaces the DEFAULT. A chat whose colour the reader chose keeps it,
- * because that choice is about that conversation and not about the wallpaper.
+ * The values per preset are in `looks.ts`. A wallpaper is the one part of a
+ * palette that is hand-authored rather than derived: a gradient is a drawing.
  */
-export type WallpaperName = 'blue' | 'warm' | 'graphite' | 'slate'
-
 export type Bloom = {
   color: string
   /** Centre, as a fraction of the window. */
@@ -370,131 +311,7 @@ export type Bloom = {
 export type WallpaperSpec = {
   base: readonly string[]
   blooms: readonly Bloom[]
-  /** What "Default" resolves to while this wallpaper is on. See the note above. */
-  accent?: AccentName
 }
-
-export const WALLPAPERS: Record<WallpaperName, Record<Scheme, WallpaperSpec>> = {
-  blue: {
-    light: {
-      base: ['#EAF3FF', '#D6E6FF', '#C5DAFB'],
-      blooms: [
-        { color: '#FFFFFF', x: 0.06, y: 0.02, size: 1.3, opacity: 0.95 },
-        { color: '#B9D7FF', x: 0.8, y: 0.08, size: 1.2, opacity: 1 },
-        { color: '#C9DDFF', x: 0.96, y: 0.84, size: 1.1, opacity: 1 },
-        { color: '#DCEBFF', x: 0.18, y: 0.82, size: 1.0, opacity: 1 },
-        { color: '#DBD9FF', x: 0.44, y: 0.96, size: 0.9, opacity: 1 }
-      ]
-    },
-    dark: {
-      base: ['#0C1B33', '#0A1628', '#070F1D'],
-      blooms: [
-        { color: '#17457F', x: 0.78, y: 0.06, size: 1.2, opacity: 1 },
-        { color: '#10305C', x: 0.96, y: 0.86, size: 1.1, opacity: 1 },
-        { color: '#143A6B', x: 0.12, y: 0.84, size: 1.0, opacity: 1 },
-        { color: '#2A2358', x: 0.44, y: 0.98, size: 0.85, opacity: 1 }
-      ]
-    }
-  },
-  warm: {
-    light: {
-      base: ['#FFF3E6', '#FFE4CE', '#F8D6BC'],
-      blooms: [
-        { color: '#FFFFFF', x: 0.06, y: 0.02, size: 1.3, opacity: 0.92 },
-        { color: '#FFD9BC', x: 0.82, y: 0.06, size: 1.2, opacity: 1 },
-        { color: '#FFD3D2', x: 0.96, y: 0.86, size: 1.1, opacity: 1 },
-        { color: '#FFE9C9', x: 0.16, y: 0.84, size: 1.0, opacity: 1 },
-        { color: '#F6DCC0', x: 0.48, y: 0.98, size: 0.86, opacity: 1 }
-      ]
-    },
-    dark: {
-      base: ['#2A1708', '#201206', '#160C05'],
-      blooms: [
-        { color: '#6A3512', x: 0.8, y: 0.06, size: 1.2, opacity: 1 },
-        { color: '#5A1F24', x: 0.96, y: 0.86, size: 1.1, opacity: 1 },
-        { color: '#55340F', x: 0.12, y: 0.84, size: 1.0, opacity: 1 }
-      ]
-    }
-  },
-  graphite: {
-    light: {
-      base: ['#EFF1F5', '#DFE3EB', '#CFD5E0'],
-      blooms: [
-        { color: '#FFFFFF', x: 0.06, y: 0.02, size: 1.3, opacity: 0.92 },
-        { color: '#D7DCE6', x: 0.84, y: 0.08, size: 1.2, opacity: 1 },
-        { color: '#C8CFDC', x: 0.96, y: 0.86, size: 1.05, opacity: 1 },
-        { color: '#DDE2EB', x: 0.14, y: 0.84, size: 1.0, opacity: 1 }
-      ]
-    },
-    dark: {
-      base: ['#171B22', '#12151B', '#0D0F14'],
-      blooms: [
-        { color: '#2B313C', x: 0.8, y: 0.06, size: 1.2, opacity: 1 },
-        { color: '#232831', x: 0.96, y: 0.86, size: 1.1, opacity: 0.5 },
-        { color: '#262C36', x: 0.12, y: 0.84, size: 1.0, opacity: 1 }
-      ]
-    }
-  },
-  /**
-   * Slate: the desaturated composition.
-   *
-   * ### Why it is not Graphite
-   *
-   * Graphite was compared first, and it is a different thing. Its dark ramp runs
-   * `#171B22 → #0D0F14`: a near-black wallpaper, where every panel on it is a pale
-   * shape floating in the dark and the contrast between the window and its contents
-   * is the loudest thing on screen. Slate's runs `#3B4552 → #2E3640` — about three
-   * times the luminance — so the panels sit a step above their background rather
-   * than a chasm above it, and the whole window reads as one desaturated grey-blue
-   * object. That is the rendering the owner asked for, and no amount of tuning
-   * Graphite's blooms produces it: the difference is the BASE, and Graphite's base
-   * is the point of Graphite.
-   *
-   * ### Why the panels are not listed here
-   *
-   * They are the glass recipe over this base, which is how every surface in this app
-   * gets its colour: `panel` is a 3–10 % white wash, so over `#3B4552` it composites
-   * to about `#434D5A`, a card to about `#4B5563`, a control higher again. Those are
-   * the values the owner sampled off a desaturated window, and they fall out of the
-   * wallpaper rather than needing a second elevation ladder beside the first. The
-   * ladder in this file is the OPAQUE fallback — Android, Reduce Transparency, a test
-   * renderer — and it is scheme-wide, not per wallpaper; `design/README.md` records
-   * that Slate under Reduce Transparency therefore falls back to the shared rungs.
-   *
-   * ### The ceiling on the blooms is a contrast ceiling
-   *
-   * `npm run contrast:check` measures every ink against the BRIGHTEST point of every
-   * dark wallpaper, and the dark ink set is calibrated against a deep one. `#3B4552`
-   * is already about as bright as the Blue wallpaper's worst bloom, so nothing here
-   * may go above it — the blooms are hue shifts at the same luminance, not
-   * highlights. A brighter bloom does not look better; it fails the check.
-   */
-  slate: {
-    light: {
-      accent: 'slate',
-      base: ['#EEF0F3', '#DFE3E9', '#CED4DC'],
-      blooms: [
-        { color: '#FFFFFF', x: 0.06, y: 0.02, size: 1.3, opacity: 0.9 },
-        { color: '#D9DEE6', x: 0.84, y: 0.08, size: 1.2, opacity: 1 },
-        { color: '#C9D1DB', x: 0.96, y: 0.86, size: 1.05, opacity: 1 },
-        { color: '#DCE1E8', x: 0.14, y: 0.84, size: 1.0, opacity: 1 }
-      ]
-    },
-    dark: {
-      accent: 'slate',
-      base: ['#3B4552', '#343D48', '#2E3640'],
-      blooms: [
-        { color: '#39445A', x: 0.8, y: 0.06, size: 1.2, opacity: 1 },
-        { color: '#323B47', x: 0.96, y: 0.86, size: 1.1, opacity: 1 },
-        { color: '#374250', x: 0.12, y: 0.84, size: 1.0, opacity: 1 }
-      ]
-    }
-  }
-}
-
-export const WALLPAPER_ORDER: readonly WallpaperName[] = ['blue', 'warm', 'graphite', 'slate']
-
-export const DEFAULT_WALLPAPER: WallpaperName = 'blue'
 
 /**
  * Glass, as a recipe rather than as a picture.
@@ -504,6 +321,10 @@ export const DEFAULT_WALLPAPER: WallpaperName = 'blue'
  * also names the OPAQUE colour it collapses to where there is no blur —
  * Android, Reduce Transparency, and a test renderer — which is the reason the
  * elevation ladder exists.
+ *
+ * The recipe per variant is built in `looks.ts` from one shared alpha table over
+ * the rung that variant sits on, so a new preset cannot forget that a card is a
+ * step above a panel.
  */
 export type GlassVariant = 'panel' | 'float' | 'sheet' | 'card' | 'row' | 'rowSelected' | 'control' | 'chip'
 
@@ -521,113 +342,6 @@ export type GlassRecipe = {
 
 export type GlassScale = Record<GlassVariant, GlassRecipe>
 
-export const lightGlass: GlassScale = {
-  panel: {
-    gradient: ['rgba(255,255,255,0.74)', 'rgba(255,255,255,0.48)', 'rgba(255,255,255,0.60)'],
-    solid: lightElevation.e1,
-    blurIntensity: 80,
-    hairline: 'rgba(16,38,78,0.08)'
-  },
-  float: {
-    gradient: ['rgba(255,255,255,0.80)', 'rgba(255,255,255,0.58)'],
-    solid: lightElevation.e3f,
-    blurIntensity: 60,
-    hairline: 'rgba(16,38,78,0.08)'
-  },
-  sheet: {
-    gradient: ['rgba(255,255,255,0.86)', 'rgba(255,255,255,0.72)'],
-    solid: lightElevation.e3,
-    blurIntensity: 95,
-    hairline: 'rgba(16,38,78,0.08)'
-  },
-  card: {
-    gradient: ['rgba(255,255,255,0.70)', 'rgba(255,255,255,0.52)'],
-    solid: lightElevation.e3c,
-    blurIntensity: 50,
-    hairline: 'rgba(16,38,78,0.08)'
-  },
-  row: {
-    gradient: ['rgba(255,255,255,0.34)', 'rgba(255,255,255,0.34)'],
-    solid: lightElevation.e2,
-    blurIntensity: 0,
-    hairline: 'transparent'
-  },
-  rowSelected: {
-    gradient: ['rgba(255,255,255,0.62)', 'rgba(255,255,255,0.52)'],
-    solid: lightElevation.e2s,
-    blurIntensity: 0,
-    hairline: 'rgba(16,38,78,0.08)'
-  },
-  control: {
-    gradient: ['rgba(255,255,255,0.80)', 'rgba(255,255,255,0.58)'],
-    solid: lightElevation.e4,
-    blurIntensity: 45,
-    hairline: 'rgba(16,38,78,0.08)'
-  },
-  chip: {
-    gradient: ['rgba(255,255,255,0.52)', 'rgba(255,255,255,0.52)'],
-    solid: lightElevation.e4,
-    blurIntensity: 0,
-    hairline: 'rgba(16,38,78,0.08)'
-  }
-}
-
-export const darkGlass: GlassScale = {
-  panel: {
-    gradient: ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.07)'],
-    solid: darkElevation.e1,
-    blurIntensity: 80,
-    nativeTint: 'rgba(28,42,69,0.80)',
-    hairline: 'rgba(190,212,255,0.13)'
-  },
-  float: {
-    gradient: ['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.05)'],
-    solid: darkElevation.e3f,
-    blurIntensity: 60,
-    nativeTint: 'rgba(66,90,136,0.74)',
-    hairline: 'rgba(190,212,255,0.13)'
-  },
-  sheet: {
-    gradient: ['rgba(255,255,255,0.11)', 'rgba(255,255,255,0.04)'],
-    solid: darkElevation.e2s,
-    blurIntensity: 95,
-    nativeTint: 'rgba(51,70,112,0.92)',
-    hairline: 'rgba(190,212,255,0.13)'
-  },
-  card: {
-    gradient: ['rgba(255,255,255,0.09)', 'rgba(255,255,255,0.035)'],
-    solid: darkElevation.e3c,
-    blurIntensity: 50,
-    nativeTint: 'rgba(47,64,102,0.86)',
-    hairline: 'rgba(190,212,255,0.13)'
-  },
-  row: {
-    gradient: ['rgba(255,255,255,0.07)', 'rgba(255,255,255,0.07)'],
-    solid: darkElevation.e2,
-    blurIntensity: 0,
-    hairline: 'transparent'
-  },
-  rowSelected: {
-    gradient: ['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.06)'],
-    solid: darkElevation.e2s,
-    blurIntensity: 0,
-    hairline: 'rgba(190,212,255,0.13)'
-  },
-  control: {
-    gradient: ['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.05)'],
-    solid: darkElevation.e4,
-    blurIntensity: 45,
-    nativeTint: 'rgba(80,105,154,0.70)',
-    hairline: 'rgba(190,212,255,0.13)'
-  },
-  chip: {
-    gradient: ['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.12)'],
-    solid: darkElevation.e4,
-    blurIntensity: 0,
-    hairline: 'rgba(190,212,255,0.13)'
-  }
-}
-
 /**
  * Bubbles.
  *
@@ -641,7 +355,8 @@ export const darkGlass: GlassScale = {
  * `tail` is the flat colour the SVG tail is filled with. It has to match the
  * bubble's LOWER edge, which for a translucent gradient means the composite
  * rather than the stop: these are the stops resolved against the panel they sit
- * on, so the tail meets the bubble with no visible seam.
+ * on, so the tail meets the bubble with no visible seam. `looks.ts` composites it
+ * rather than listing it, which is the only way four presets keep that promise.
  */
 export type BubbleVariant = 'in' | 'inRead' | 'dm' | 'dmRead'
 
@@ -650,20 +365,6 @@ export type BubbleRecipe = {
   /** What the gradient composites onto where nothing behind it shows through. */
   solid: string
   tail: string
-}
-
-export const lightBubbles: Record<BubbleVariant, BubbleRecipe> = {
-  in: { gradient: ['rgba(255,255,255,0.76)', 'rgba(244,248,255,0.64)'], solid: '#FFFFFF', tail: '#F1F5FE' },
-  inRead: { gradient: ['rgba(255,255,255,0.93)', 'rgba(243,247,255,0.88)'], solid: '#FFFFFF', tail: '#F5F8FE' },
-  dm: { gradient: ['rgba(243,238,255,0.88)', 'rgba(235,229,253,0.80)'], solid: '#FFFFFF', tail: '#EFE9FC' },
-  dmRead: { gradient: ['rgba(243,238,255,0.96)', 'rgba(235,229,253,0.94)'], solid: '#FFFFFF', tail: '#ECE6FB' }
-}
-
-export const darkBubbles: Record<BubbleVariant, BubbleRecipe> = {
-  in: { gradient: ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.035)'], solid: darkElevation.e3, tail: '#415881' },
-  inRead: { gradient: ['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.03)'], solid: darkElevation.e3, tail: '#405780' },
-  dm: { gradient: ['rgba(140,110,255,0.16)', 'rgba(140,110,255,0.08)'], solid: '#413470', tail: '#453977' },
-  dmRead: { gradient: ['rgba(140,110,255,0.14)', 'rgba(140,110,255,0.07)'], solid: '#413470', tail: '#443876' }
 }
 
 /**
@@ -772,66 +473,10 @@ export const INLINE_META_GAP = 8
  */
 export const DM_LINE_GAP = 9
 
-/** A sunk surface: a search field, a code well, the tab strip's track. */
-export const TINT_SUNK: Record<Scheme, string> = {
-  light: 'rgba(14,32,64,0.055)',
-  dark: 'rgba(6,12,24,0.44)'
-}
-
 /**
- * The soft destructive fill, and the soft ok one beside it.
- *
- * §3's `.btn--danger` is a TINT carrying `dangerText`, not the saturated
- * `danger` fill. That is a hierarchy decision, not a shade: a sheet whose four
- * answers include one solid red block reads as a warning about itself rather
- * than as a choice between four buttons, and the solid fill is then competing
- * with the primary. `danger` stays what a status MARK is painted with.
+ * A drop shadow. Only its COLOUR is a preset's business; the offsets, radii and
+ * opacities are the same on every look (`SHADOW_SHAPES` in `looks.ts`).
  */
-export const DANGER_SOFT: Record<Scheme, string> = {
-  light: 'rgba(192,41,58,0.12)',
-  dark: 'rgba(255,120,135,0.16)'
-}
-
-/**
- * The dark alpha is 0.12, not the 0.16 the danger tint uses.
- *
- * `ok` is the lightest of the status fills, so the same wash lifts a dark sheet
- * further — at 0.16 every light ink on it, `okText` included, measured 4.39–4.47
- * against the blue wallpaper's brightest bloom and `npm run contrast:check`
- * failed. Both tints are in that check now, which is how this was found at all.
- */
-export const OK_SOFT: Record<Scheme, string> = {
-  light: 'rgba(28,133,71,0.12)',
-  dark: 'rgba(92,203,134,0.12)'
-}
-
-/** The full-strength hairline, for an edge that has to be visible. */
-export const HAIRLINE: Record<Scheme, string> = {
-  light: 'rgba(16,38,78,0.13)',
-  dark: 'rgba(190,212,255,0.22)'
-}
-
-export const HAIRLINE_SOFT: Record<Scheme, string> = {
-  light: 'rgba(16,38,78,0.08)',
-  dark: 'rgba(190,212,255,0.13)'
-}
-
-/**
- * The specular inner edge that makes a surface read as glass rather than as a
- * flat translucent rectangle. React Native has no inset shadow, so it is drawn
- * as a 1pt border of the first stop's colour — the strongest of the three CSS
- * lines, and the only one that survives being flattened to a border.
- */
-export const EDGE: Record<Scheme, string> = {
-  light: 'rgba(255,255,255,0.92)',
-  dark: 'rgba(255,255,255,0.34)'
-}
-
-export const EDGE_SOFT: Record<Scheme, string> = {
-  light: 'rgba(255,255,255,0.80)',
-  dark: 'rgba(255,255,255,0.24)'
-}
-
 export type ShadowToken = {
   shadowColor: string
   shadowOffset: { width: number; height: number }
@@ -844,71 +489,6 @@ export type ShadowToken = {
 export type ShadowName = 'panel' | 'float' | 'card' | 'sheet'
 
 export type ShadowScale = Record<ShadowName, ShadowToken>
-
-export const lightShadows: ShadowScale = {
-  panel: {
-    shadowColor: '#0E2856',
-    shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.28,
-    shadowRadius: 32,
-    elevation: 16
-  },
-  float: {
-    shadowColor: '#0E2856',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 15,
-    elevation: 8
-  },
-  card: {
-    shadowColor: '#0E2856',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.14,
-    shadowRadius: 8,
-    elevation: 3
-  },
-  sheet: {
-    shadowColor: '#0E2856',
-    shadowOffset: { width: 0, height: -10 },
-    shadowOpacity: 0.24,
-    shadowRadius: 30,
-    elevation: 20
-  }
-}
-
-export const darkShadows: ShadowScale = {
-  panel: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.62,
-    shadowRadius: 35,
-    elevation: 16
-  },
-  float: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    elevation: 8
-  },
-  card: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.38,
-    shadowRadius: 8,
-    elevation: 3
-  },
-  sheet: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -10 },
-    shadowOpacity: 0.55,
-    shadowRadius: 30,
-    elevation: 20
-  }
-}
-
-/** The dimmed layer an overlay panel or a sheet puts over what it covers. */
-export const SCRIM_COLOR = 'rgba(8,20,44,0.34)'
 
 /**
  * Motion.

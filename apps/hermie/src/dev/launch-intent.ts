@@ -12,7 +12,7 @@
  * ```sh
  * xcrun simctl launch <udid> nl.fullstackstudio.hermie \
  *   --initialUrl http://localhost:8081 \
- *   --hermieOpen gallery:sheets/options-model-page --hermieTheme dark
+ *   --hermieOpen gallery:sheets/options-model-page --hermieTheme dark --hermieLook slate
  * ```
  *
  * **Why it cannot reach a release build.** Three independent gates, because a
@@ -58,7 +58,7 @@
  * | `--hermieOpen chat:<handle>`  | the real chat screen for that bot                |
  * | `--hermieOpen overlay:<s>[/p]`| Activity / Crons / Settings, and a settings page |
  * | `--hermieTheme light\|dark`   | pin the scheme, whatever the simulator is set to |
- * | `--hermieWallpaper <name>`    | pin the wallpaper                                |
+ * | `--hermieLook <spec>`         | pin a colour preset per scheme                   |
  * | `--hermieGateway <url>`       | seed that gateway and skip the wizard            |
  * | `--hermieToken <token>`       | the session token to seed beside it               |
  *
@@ -79,7 +79,8 @@
 import { hasExplicitScheme, normalizeBaseUrl } from '@hermie/gateway-client'
 import { requireOptionalNativeModule } from 'expo'
 
-import { WALLPAPER_ORDER, type Scheme, type WallpaperName } from '../ui/tokens'
+import { asLookName, type LookName } from '../ui/looks'
+import { SCHEMES, type Scheme } from '../ui/tokens'
 
 /** The three destinations that are not the gallery. */
 export type DevOverlaySection = 'activity' | 'cron' | 'settings'
@@ -108,7 +109,14 @@ export interface DevGatewaySeed {
 export interface DevLaunchIntent {
   open?: DevOpenTarget
   scheme?: Scheme
-  wallpaper?: WallpaperName
+  /**
+   * A colour preset per scheme, either or both.
+   *
+   * Per scheme rather than one name because that is how the setting is stored —
+   * see `ThemeProvider`'s `forceLooks`. `--hermieLook slate` is shorthand for both,
+   * which is what a one-look screenshot wants.
+   */
+  looks?: { light?: LookName; dark?: LookName }
   gateway?: DevGatewaySeed
 }
 
@@ -257,11 +265,42 @@ export function parseDevLaunchArguments(argv: readonly string[]): DevLaunchInten
       return
     }
 
-    if (flag === '--hermiewallpaper') {
-      const value = valueAt(index, inline).toLowerCase()
+    if (flag === '--hermielook') {
+      /*
+        Three spellings, because the brief writes the third and a shell writes the
+        other two: `slate` (both schemes), `light=slate`, and `light=slate
+        dark=graphite` as two argv entries. The last is why this reads FORWARD
+        past its own value — `valueAt` stops at the first token, and a
+        `dark=graphite` left behind would silently do nothing.
+      */
+      const values = [valueAt(index, inline)]
 
-      if ((WALLPAPER_ORDER as readonly string[]).includes(value)) {
-        intent.wallpaper = value as WallpaperName
+      for (let at = inline === undefined ? index + 2 : index + 1; at < argv.length; at += 1) {
+        const next = argv[at]
+
+        if (!next || !/^(light|dark)=/iu.test(next)) {
+          break
+        }
+
+        values.push(next)
+      }
+
+      for (const entry of values.flatMap(value => value.split(','))) {
+        const [head = '', tail] = entry.trim().toLowerCase().split('=')
+        // A bare look name answers for both schemes; `light=` / `dark=` for one.
+        // Anything else — `--hermieLook tartan`, `--hermieLook sepia=warm` — is
+        // ignored like every other unrecognised value here.
+        const schemes: readonly Scheme[] | null =
+          tail === undefined ? SCHEMES : head === 'light' || head === 'dark' ? [head] : null
+        const look = asLookName(tail ?? head)
+
+        if (!look || !schemes) {
+          continue
+        }
+
+        for (const scheme of schemes) {
+          intent.looks = { ...intent.looks, [scheme]: look }
+        }
       }
 
       return
@@ -287,7 +326,7 @@ export function parseDevLaunchArguments(argv: readonly string[]): DevLaunchInten
     intent.gateway = { baseUrl: gatewayUrl, ...(token ? { token } : {}) }
   }
 
-  return intent.open || intent.scheme || intent.wallpaper || intent.gateway ? intent : null
+  return intent.open || intent.scheme || intent.looks || intent.gateway ? intent : null
 }
 
 type DevLaunchModule = { devLaunchArguments?: unknown }

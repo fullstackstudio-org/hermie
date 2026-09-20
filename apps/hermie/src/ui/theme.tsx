@@ -4,33 +4,18 @@ import { AccessibilityInfo, Appearance, useColorScheme } from 'react-native'
 
 import { useSettingsStore } from '../store/settings'
 import {
-  ACCENTS,
-  DANGER_SOFT,
-  darkBubbles,
-  darkColors,
-  darkElevation,
-  darkGlass,
-  darkPresence,
-  darkShadows,
-  EDGE,
-  EDGE_SOFT,
-  HAIRLINE,
-  HAIRLINE_SOFT,
-  OK_SOFT,
-  lightBubbles,
-  lightColors,
-  lightElevation,
-  lightGlass,
-  lightPresence,
-  lightShadows,
+  DEFAULT_LOOK,
+  paletteFor,
+  type LookName,
+  type Palette,
+  type PaletteAccent
+} from './looks'
+import {
   motion,
   radii,
   space,
-  TINT_SUNK,
   type,
-  WALLPAPERS,
   type AccentName,
-  type AccentSwatch,
   type BubbleRecipe,
   type BubbleVariant,
   type ColorScale,
@@ -39,22 +24,21 @@ import {
   type PresenceScale,
   type Scheme,
   type ShadowScale,
-  type WallpaperName,
   type WallpaperSpec
 } from './tokens'
 
-/** An accent with its scheme-dependent halves already resolved. */
-export type ResolvedAccent = {
-  name: AccentName
-  fill: AccentSwatch['fill']
-  text: string
-  bubble: AccentSwatch['bubble']
-  /** The wash under a selected row or an icon well. */
-  soft: string
-}
+/**
+ * An accent, resolved for the palette that is on.
+ *
+ * A name rather than only colours because the picker marks the current one, and
+ * because `default` has to be able to say which swatch it landed on.
+ */
+export type ResolvedAccent = PaletteAccent & { name: AccentName }
 
 export type Theme = {
   scheme: Scheme
+  /** Which colour preset this scheme resolved to. */
+  look: LookName
   colors: ColorScale
   elevation: ElevationScale
   glass: GlassScale
@@ -63,7 +47,6 @@ export type Theme = {
   presence: PresenceScale
   shadows: ShadowScale
   wallpaper: WallpaperSpec
-  wallpaperName: WallpaperName
   space: typeof space
   radii: typeof radii
   type: typeof type
@@ -77,6 +60,8 @@ export type Theme = {
   dangerSoft: string
   /** Its counterpart, for a confirmed or locked state. `colors.okText` reads on it. */
   okSoft: string
+  /** The dim an overlay panel or a sheet lays over what it covers. */
+  scrim: string
   /**
    * VoiceOver's "Reduce Transparency". Every glass surface swaps for its solid
    * tint and keeps the identical token set.
@@ -84,79 +69,50 @@ export type Theme = {
   reduceTransparency: boolean
   /** "Reduce Motion". Durations collapse and the amber pulse goes static. */
   reduceMotion: boolean
-  /** Resolve a chat's accent for this scheme. `undefined` means Default. */
+  /** Resolve a chat's accent for this palette. `undefined` means Default. */
   accent: (name?: AccentName) => ResolvedAccent
 }
 
-function resolveAccent(name: AccentName, scheme: Scheme): ResolvedAccent {
-  const swatch = ACCENTS[name] ?? ACCENTS.default
-
+function buildTheme(palette: Palette, reduceTransparency: boolean, reduceMotion: boolean): Theme {
   return {
-    name,
-    fill: swatch.fill,
-    text: swatch.text[scheme],
-    bubble: swatch.bubble,
-    soft: accentSoftValue(swatch.fill, scheme)
-  }
-}
-
-function accentSoftValue(fill: string, scheme: Scheme): string {
-  const value = fill.replace('#', '')
-  const r = parseInt(value.slice(0, 2), 16)
-  const g = parseInt(value.slice(2, 4), 16)
-  const b = parseInt(value.slice(4, 6), 16)
-
-  return `rgba(${r},${g},${b},${scheme === 'dark' ? 0.26 : 0.13})`
-}
-
-function buildTheme(
-  scheme: Scheme,
-  wallpaperName: WallpaperName,
-  reduceTransparency: boolean,
-  reduceMotion: boolean
-): Theme {
-  const dark = scheme === 'dark'
-  const wallpaper = WALLPAPERS[wallpaperName][scheme]
-
-  return {
-    scheme,
-    colors: dark ? darkColors : lightColors,
-    elevation: dark ? darkElevation : lightElevation,
-    glass: dark ? darkGlass : lightGlass,
-    bubbles: dark ? darkBubbles : lightBubbles,
-    presence: dark ? darkPresence : lightPresence,
-    shadows: dark ? darkShadows : lightShadows,
-    wallpaper,
-    wallpaperName,
+    scheme: palette.scheme,
+    look: palette.look,
+    colors: palette.colors,
+    elevation: palette.elevation,
+    glass: palette.glass,
+    bubbles: palette.bubbles,
+    presence: palette.presence,
+    shadows: palette.shadows,
+    wallpaper: palette.wallpaper,
     space,
     radii,
     type,
     motion,
-    hairline: HAIRLINE[scheme],
-    hairlineSoft: HAIRLINE_SOFT[scheme],
-    edge: EDGE[scheme],
-    edgeSoft: EDGE_SOFT[scheme],
-    tintSunk: TINT_SUNK[scheme],
-    dangerSoft: DANGER_SOFT[scheme],
-    okSoft: OK_SOFT[scheme],
+    hairline: palette.hairline,
+    hairlineSoft: palette.hairlineSoft,
+    edge: palette.edge,
+    edgeSoft: palette.edgeSoft,
+    tintSunk: palette.tintSunk,
+    dangerSoft: palette.dangerSoft,
+    okSoft: palette.okSoft,
+    scrim: palette.scrim,
     reduceTransparency,
     reduceMotion,
     /*
-      "Default" is the WALLPAPER's accent where the wallpaper names one, and the
-      stock blue otherwise.
+      "Default" is the PRESET's accent, and every other swatch is itself.
 
-      A wallpaper is the one setting a reader picks that is meant to change the whole
+      A preset is the one setting a reader picks that is meant to change the whole
       composition, and the outgoing bubble is the largest saturated area in it — so a
-      desaturated wallpaper under the stock blue bubble is a grey window with a blue
+      desaturated preset under the stock blue bubble is a grey window with a blue
       stripe down one side, which is not the thing that was chosen. A chat whose
       colour the reader picked is untouched: that choice is about the conversation,
       not about the window it is in, and `name` arriving here at all is what says so.
     */
-    accent: name => resolveAccent(name ?? wallpaper.accent ?? 'default', scheme)
+    accent: name => ({ name: name ?? 'default', ...palette.accents[name ?? 'default'] })
   }
 }
 
-const ThemeContext = createContext<Theme>(buildTheme('light', 'blue', false, false))
+const ThemeContext = createContext<Theme>(buildTheme(paletteFor(DEFAULT_LOOK, 'light'), false, false))
 
 /**
  * Both accessibility flags, as one subscription each.
@@ -215,18 +171,25 @@ export interface ThemeProviderProps {
    * theme could not be photographed at all — see docs/platform-notes.md.
    */
   forceScheme?: Scheme
-  /** Pin the wallpaper, for the same reason (`--hermieWallpaper warm`). */
-  forceWallpaper?: WallpaperName
+  /**
+   * Pin either look, for the same reason (`--hermieLook light=slate dark=graphite`).
+   *
+   * Per SCHEME rather than one value, because that is how the setting is stored:
+   * pinning "slate" without saying which scheme it belongs to would have to guess,
+   * and the guess is wrong exactly when a screenshot pass walks both.
+   */
+  forceLooks?: { light?: LookName; dark?: LookName }
 }
 
-export function ThemeProvider({ children, forceScheme, forceWallpaper }: ThemeProviderProps) {
+export function ThemeProvider({ children, forceScheme, forceLooks }: ThemeProviderProps) {
   // `useColorScheme` follows the system appearance on every platform, a Mac
   // window included. The stored appearance overrides it when the user pinned
   // one, which is why the preference is read here rather than in Settings: the
   // theme is what every screen resolves through.
   const system = useColorScheme() === 'dark' ? 'dark' : 'light'
   const appearance = useSettingsStore(state => state.appearance)
-  const wallpaper = useSettingsStore(state => state.wallpaper)
+  const lightLook = useSettingsStore(state => state.lightLook)
+  const darkLook = useSettingsStore(state => state.darkLook)
   const loaded = useSettingsStore(state => state.loaded)
   const { reduceTransparency, reduceMotion } = useAccessibilityPreferences()
 
@@ -241,7 +204,14 @@ export function ThemeProvider({ children, forceScheme, forceWallpaper }: ThemePr
   // `null` means "let the system decide", which is also what releases a pin.
   const pinned = forceScheme ?? (appearance === 'system' ? null : appearance)
   const scheme = pinned ?? system
-  const wallpaperName = forceWallpaper ?? wallpaper
+  /*
+    Two stored looks, one per scheme, and the scheme that won picks which is on.
+
+    That is the whole of "a theme per type": a reader on System crosses from one
+    palette to the other when the phone does, and there is no second setting to
+    keep in step with the first.
+  */
+  const look = (scheme === 'dark' ? (forceLooks?.dark ?? darkLook) : (forceLooks?.light ?? lightLook)) ?? DEFAULT_LOOK
 
   /**
    * Tell UIKit which scheme won, because half the app is not ours to colour.
@@ -273,8 +243,8 @@ export function ThemeProvider({ children, forceScheme, forceWallpaper }: ThemePr
   }, [pinned])
 
   const theme = useMemo(
-    () => buildTheme(scheme, wallpaperName, reduceTransparency, reduceMotion),
-    [scheme, wallpaperName, reduceTransparency, reduceMotion]
+    () => buildTheme(paletteFor(look, scheme), reduceTransparency, reduceMotion),
+    [look, scheme, reduceTransparency, reduceMotion]
   )
 
   // The status bar follows the PINNED appearance, not the system's, and it is

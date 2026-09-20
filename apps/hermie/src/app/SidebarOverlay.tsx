@@ -37,7 +37,7 @@ import { strings } from '../i18n/strings'
 import { useSafeAreaInsets } from '../platform/safe-area'
 import { GlassSurface } from '../ui/glass'
 import { useTheme } from '../ui/theme'
-import { SCRIM_COLOR, WINDOW_GAP } from '../ui/tokens'
+import { WINDOW_GAP } from '../ui/tokens'
 import { useEscapeKey } from '../ui/useEscapeKey'
 import { useHardwareBack } from '../ui/useHardwareBack'
 
@@ -69,7 +69,7 @@ export function SidebarOverlay({ children, onClose, visible, width }: SidebarOve
   const [present, setPresent] = useState(visible)
   // Honouring Reduce Motion is not optional: §5 of the token document collapses
   // every duration in the app to zero under it.
-  const { reduceMotion } = useTheme()
+  const { reduceMotion, scrim } = useTheme()
 
   useEscapeKey(onClose, visible)
   // Android's back button is the same question as Escape, and this is a plain view
@@ -107,7 +107,7 @@ export function SidebarOverlay({ children, onClose, visible, width }: SidebarOve
     <>
       <Animated.View
         pointerEvents={visible ? 'auto' : 'none'}
-        style={[StyleSheet.absoluteFill, { backgroundColor: SCRIM_COLOR, opacity: progress }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: scrim, opacity: progress }]}
       >
         <Pressable
           accessibilityLabel={strings.layout.close}

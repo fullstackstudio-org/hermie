@@ -7,7 +7,7 @@
  * nothing, and the previous rounds' numbers lived in a scratchpad script and a
  * table in docs/platform-notes.md that nothing kept honest.
  *
- * Everything here is READ FROM `apps/hermie/src/ui/tokens.ts`. That is the whole
+ * Everything here is READ FROM `apps/hermie/src/ui/looks.ts`. That is the whole
  * point: a copy of the palette in a checker is a second palette, and the first
  * thing a second palette does is disagree.
  *
@@ -18,23 +18,27 @@
  * 3 : 1 for a mark that only has to be seen — a status dot, a hairline that
  * carries meaning. Which ink is which is `TEXT_ROLES` below, and a role that is
  * used as ink has to be in it.
+ *
+ * ## Every preset, both schemes, and why the table is GENERATED
+ *
+ * Since colour presets landed there are eight palettes rather than two, and each
+ * one has its own ladder, its own glass and its own inks. Hand-listing the pairs
+ * would mean forty surfaces named in this file, and a ninth palette would be
+ * green on a check that never looked at it. So the loop is over
+ * `PALETTES` — add a preset in `looks.ts` and it is measured on the next run,
+ * whether or not anybody remembered this script.
+ *
+ * The accent swatches are in the table for the same reason. A swatch's fill and
+ * its bubble gradient do not depend on the palette, but the INK form of it does:
+ * `accents[name].text` sits on that palette's panel and on its incoming bubble,
+ * and a light-ish dark preset is exactly where a light accent ink stops reading.
  */
+import { PALETTES, type Palette } from '../apps/hermie/src/ui/looks'
 import {
   ACCENT_ORDER,
-  ACCENTS,
-  DANGER_SOFT,
-  darkBubbles,
-  darkColors,
-  darkGlass,
-  lightBubbles,
-  lightColors,
-  lightGlass,
-  OK_SOFT,
-  TINT_SUNK,
-  WALLPAPERS,
+  SCHEMES,
   type BubbleVariant,
   type ColorRole,
-  type ColorScale,
   type GlassVariant,
   type Scheme
 } from '../apps/hermie/src/ui/tokens'
@@ -109,64 +113,65 @@ function contrast(ink: string, background: Rgb): number {
 }
 
 /**
- * The worst point of each wallpaper: the darkest bloom in light, the BRIGHTEST
- * in dark.
+ * The worst point of this palette's wallpaper: the darkest bloom in light, the
+ * BRIGHTEST in dark.
  *
- * Not the base colour. A wallpaper is a base plus coloured blooms, and a bubble
+ * Not the base colour. A wallpaper is a base plus coloured blooms, and a panel
  * can land on any of them — so the number that has to clear AA is the one over
  * the bloom that hurts most, not the average.
+ *
+ * One wallpaper per palette now, rather than the worst of four: a preset's inks
+ * are only ever seen over that preset's own wallpaper, and measuring Blue's ink
+ * against Slate's backdrop was a pair that cannot happen.
  */
-function wallpaperExtremes(scheme: Scheme): { name: string; rgb: Rgb }[] {
-  return Object.entries(WALLPAPERS).map(([name, bySchema]) => {
-    const spec = bySchema[scheme]
-    const candidates = [...spec.base, ...spec.blooms.map(bloom => bloom.color)].map(color => parse(color).rgb)
-    const pick = candidates.sort((a, b) => luminance(b) - luminance(a))
+function wallpaperExtreme(palette: Palette): Rgb {
+  const spec = palette.wallpaper
+  const candidates = [...spec.base, ...spec.blooms.map(bloom => bloom.color)].map(color => parse(color).rgb)
+  const pick = candidates.sort((a, b) => luminance(b) - luminance(a))
 
-    return { name, rgb: (scheme === 'dark' ? pick[0] : pick.at(-1)) as Rgb }
-  })
+  return (palette.scheme === 'dark' ? pick[0] : pick.at(-1)) as Rgb
 }
 
 interface Surface {
   name: string
   /** The composited background this surface's ink actually sits on. */
-  background: (wallpaper: Rgb) => Rgb
+  background: Rgb
 }
 
-function surfaces(scheme: Scheme): Surface[] {
-  const glass = scheme === 'dark' ? darkGlass : lightGlass
-  const bubbles = scheme === 'dark' ? darkBubbles : lightBubbles
+/** The least opaque stop is the one the wallpaper shows through most. */
+const thinnest = (stops: readonly string[]) => [...stops].sort((a, b) => parse(a).alpha - parse(b).alpha)[0] as string
+
+function surfaces(palette: Palette): Surface[] {
+  const wallpaper = wallpaperExtreme(palette)
   const out: Surface[] = []
 
-  /** The least opaque stop is the one the wallpaper shows through most. */
-  const thinnest = (stops: readonly string[]) => [...stops].sort((a, b) => parse(a).alpha - parse(b).alpha)[0] as string
-
   for (const variant of ['panel', 'sheet', 'card', 'control'] as GlassVariant[]) {
-    const recipe = glass[variant]
+    const recipe = palette.glass[variant]
 
     out.push({
       name: variant,
       // Blurred: the gradient over the wallpaper itself. That is the real case
       // on iOS and the harsher of the two; the opaque fallback is strictly
       // easier to read on, so it cannot be what fails.
-      background: wallpaper => over(thinnest(recipe.gradient), wallpaper)
+      background: over(thinnest(recipe.gradient), wallpaper)
     })
   }
 
   for (const variant of ['in', 'inRead', 'dm', 'dmRead'] as BubbleVariant[]) {
-    const recipe = bubbles[variant]
+    const recipe = palette.bubbles[variant]
 
     out.push({
       // A bubble is NOT glass (§7.4): it paints its own opaque rung and
       // composites the recipe onto that, so the wallpaper never reaches the ink.
       name: `bubble ${variant}`,
-      background: () => over(thinnest(recipe.gradient), parse(recipe.solid).rgb)
+      background: over(thinnest(recipe.gradient), parse(recipe.solid).rgb)
     })
   }
 
-  out.push({
-    name: 'sunk tint',
-    background: wallpaper => over(TINT_SUNK[scheme], over(thinnest(glass.panel.gradient), wallpaper))
-  })
+  const panel = over(thinnest(palette.glass.panel.gradient), wallpaper)
+  const sheet = over(thinnest(palette.glass.sheet.gradient), wallpaper)
+
+  out.push({ name: 'sunk tint', background: over(palette.tintSunk, panel) })
 
   /**
    * The two soft fills, on the surface they are actually used on.
@@ -177,51 +182,34 @@ function surfaces(scheme: Scheme): Surface[] {
    * the sheet, and the wash shifts the sheet toward the ink's own hue, which is
    * the direction that costs contrast.
    */
-  out.push({
-    name: 'danger tint',
-    background: wallpaper => over(DANGER_SOFT[scheme], over(thinnest(glass.sheet.gradient), wallpaper))
-  })
-
-  out.push({
-    name: 'ok tint',
-    background: wallpaper => over(OK_SOFT[scheme], over(thinnest(glass.sheet.gradient), wallpaper))
-  })
+  out.push({ name: 'danger tint', background: over(palette.dangerSoft, sheet) })
+  out.push({ name: 'ok tint', background: over(palette.okSoft, sheet) })
 
   return out
 }
 
 interface Row {
+  look: string
   scheme: Scheme
   surface: string
-  role: ColorRole
+  role: string
   ratio: number
-  wallpaper: string
   floor: number
 }
 
-function measure(): Row[] {
+function measure(palette: Palette): Row[] {
   const rows: Row[] = []
 
-  for (const scheme of ['light', 'dark'] as Scheme[]) {
-    const colors: ColorScale = scheme === 'dark' ? darkColors : lightColors
-
-    for (const surface of surfaces(scheme)) {
-      for (const role of [...TEXT_ROLES, ...MARK_ROLES]) {
-        const floor = (TEXT_ROLES as readonly string[]).includes(role) ? AA_TEXT : AA_MARK
-        let worst: Row | null = null
-
-        for (const wallpaper of wallpaperExtremes(scheme)) {
-          const ratio = contrast(colors[role], surface.background(wallpaper.rgb))
-
-          if (!worst || ratio < worst.ratio) {
-            worst = { scheme, surface: surface.name, role, ratio, wallpaper: wallpaper.name, floor }
-          }
-        }
-
-        if (worst) {
-          rows.push(worst)
-        }
-      }
+  for (const surface of surfaces(palette)) {
+    for (const role of [...TEXT_ROLES, ...MARK_ROLES]) {
+      rows.push({
+        look: palette.look,
+        scheme: palette.scheme,
+        surface: surface.name,
+        role,
+        ratio: contrast(palette.colors[role], surface.background),
+        floor: (TEXT_ROLES as readonly string[]).includes(role) ? AA_TEXT : AA_MARK
+      })
     }
   }
 
@@ -229,55 +217,85 @@ function measure(): Row[] {
 }
 
 /**
- * White on the outgoing bubble, at the gradient's LIGHTER stop.
+ * Every accent, twice over.
  *
- * The one place a fill's own readability is the question: the outgoing bubble is
- * the chat's accent, the body on it is `onAccent`, and the top stop is the
- * hardest of the two to read on. Every accent has to clear AA or a chat's colour
- * becomes a choice between a look and a legible message.
+ * `onAccent` on the outgoing bubble's LIGHTER stop is the one place a fill's own
+ * readability is the question: the bubble is the chat's accent, the body on it is
+ * white, and the top stop is the harder of the two. And the accent AS INK — the
+ * header accent, an in-chat link — is measured on this palette's panel and on its
+ * incoming bubble, which is where a swatch stops reading on a preset whose
+ * surfaces sit higher than Blue's.
  */
-function accentRows(): Row[] {
-  return ACCENT_ORDER.map(name => ({
-    scheme: 'light' as Scheme,
-    surface: `accent ${name}`,
-    role: 'onAccent' as ColorRole,
-    ratio: contrast(lightColors.onAccent, parse(ACCENTS[name].bubble.top).rgb),
-    wallpaper: '—',
-    floor: AA_TEXT
-  }))
+function accentRows(palette: Palette): Row[] {
+  const wallpaper = wallpaperExtreme(palette)
+  const panel = over(thinnest(palette.glass.panel.gradient), wallpaper)
+  const bubble = over(thinnest(palette.bubbles.in.gradient), parse(palette.bubbles.in.solid).rgb)
+
+  return ACCENT_ORDER.flatMap(name => {
+    const swatch = palette.accents[name]
+
+    return [
+      {
+        look: palette.look,
+        scheme: palette.scheme,
+        surface: 'accent bubble',
+        role: `onAccent/${name}`,
+        ratio: contrast(palette.colors.onAccent, parse(swatch.bubble.top).rgb),
+        floor: AA_TEXT
+      },
+      {
+        look: palette.look,
+        scheme: palette.scheme,
+        surface: 'panel',
+        role: `accent/${name}`,
+        ratio: contrast(swatch.text, panel),
+        floor: AA_TEXT
+      },
+      {
+        look: palette.look,
+        scheme: palette.scheme,
+        surface: 'bubble in',
+        role: `accent/${name}`,
+        ratio: contrast(swatch.text, bubble),
+        floor: AA_TEXT
+      }
+    ]
+  })
 }
 
 function main(): void {
   const check = process.argv.includes('--check')
-  const rows = [...measure(), ...accentRows()]
+  const rows: Row[] = []
+
+  for (const look of Object.keys(PALETTES) as (keyof typeof PALETTES)[]) {
+    for (const scheme of SCHEMES) {
+      const palette = PALETTES[look][scheme]
+
+      rows.push(...measure(palette), ...accentRows(palette))
+    }
+  }
+
   const failures = rows.filter(row => row.ratio < row.floor)
 
   if (!check) {
-    for (const scheme of ['light', 'dark'] as Scheme[]) {
-      process.stdout.write(`\n## ${scheme}\n`)
+    for (const look of Object.keys(PALETTES)) {
+      for (const scheme of SCHEMES) {
+        const group = rows.filter(row => row.look === look && row.scheme === scheme)
+        const tightest = [...group].sort((a, b) => a.ratio / a.floor - b.ratio / b.floor)[0] as Row
 
-      for (const row of rows.filter(entry => entry.scheme === scheme && !entry.surface.startsWith('accent '))) {
-        const mark = row.ratio < row.floor ? `   <-- below ${row.floor}` : ''
+        process.stdout.write(`\n## ${look} / ${scheme}   (tightest: ${tightest.surface}/${tightest.role} at ${tightest.ratio})\n`)
 
-        process.stdout.write(
-          `${`${row.surface}/${row.role}`.padEnd(28)}${String(row.ratio).padStart(7)} : 1   (worst: ${row.wallpaper})${mark}\n`
-        )
+        for (const row of group) {
+          const mark = row.ratio < row.floor ? `   <-- below ${row.floor}` : ''
+
+          process.stdout.write(`${`${row.surface}/${row.role}`.padEnd(30)}${String(row.ratio).padStart(7)} : 1${mark}\n`)
+        }
       }
     }
   }
 
-  if (!check) {
-    process.stdout.write('\n## white on the outgoing bubble, at its lighter stop\n')
-
-    for (const row of rows.filter(entry => entry.surface.startsWith('accent '))) {
-      const mark = row.ratio < row.floor ? `   <-- below ${row.floor}` : ''
-
-      process.stdout.write(`${row.surface.padEnd(28)}${String(row.ratio).padStart(7)} : 1${mark}\n`)
-    }
-  }
-
   if (!failures.length) {
-    process.stdout.write(`\n${rows.length} pairs checked, all at or above their floor.\n`)
+    process.stdout.write(`\n${rows.length} pairs checked across ${Object.keys(PALETTES).length * 2} palettes, all at or above their floor.\n`)
 
     return
   }
@@ -286,7 +304,7 @@ function main(): void {
 
   for (const row of failures) {
     process.stderr.write(
-      `  ${row.scheme} ${row.surface} / ${row.role}: ${row.ratio} : 1 (needs ${row.floor}, worst wallpaper: ${row.wallpaper})\n`
+      `  ${row.look} ${row.scheme} ${row.surface} / ${row.role}: ${row.ratio} : 1 (needs ${row.floor})\n`
     )
   }
 

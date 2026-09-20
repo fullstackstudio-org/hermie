@@ -14,7 +14,8 @@ import { SegmentedRow, SwitchRow } from '../../ui/sheets'
 import { useTheme } from '../../ui/theme'
 import { useEscapeKey } from '../../ui/useEscapeKey'
 import { useHardwareBack } from '../../ui/useHardwareBack'
-import { FORM_MAX_WIDTH, WALLPAPER_ORDER, type WallpaperName } from '../../ui/tokens'
+import { LOOK_ORDER, type LookName } from '../../ui/looks'
+import { FORM_MAX_WIDTH } from '../../ui/tokens'
 import { DebugConnectionScreen } from './DebugConnectionScreen'
 import { GALLERY_ROW_TITLE, GalleryScreen } from './GalleryScreen'
 import { LicencesScreen } from './LicencesScreen'
@@ -31,9 +32,9 @@ const APPEARANCE_OPTIONS: { value: Appearance; label: string }[] = [
   { value: 'dark', label: strings.settings.themeOptions.dark }
 ]
 
-const WALLPAPER_OPTIONS: { value: WallpaperName; label: string }[] = WALLPAPER_ORDER.map(name => ({
+const LOOK_OPTIONS: { value: LookName; label: string }[] = LOOK_ORDER.map(name => ({
   value: name,
-  label: strings.settings.wallpaperOptions[name]
+  label: strings.settings.lookOptions[name]
 }))
 
 export interface SettingsScreenProps {
@@ -53,8 +54,9 @@ export function SettingsScreen({ initialPage }: SettingsScreenProps = {}) {
   const appearance = useSettingsStore(state => state.appearance)
   const setDefaults = useSettingsStore(state => state.setDefaults)
   const setAppearance = useSettingsStore(state => state.setAppearance)
-  const wallpaper = useSettingsStore(state => state.wallpaper)
-  const setWallpaper = useSettingsStore(state => state.setWallpaper)
+  const lightLook = useSettingsStore(state => state.lightLook)
+  const darkLook = useSettingsStore(state => state.darkLook)
+  const setLook = useSettingsStore(state => state.setLook)
   const [showConnectionTest, setShowConnectionTest] = useState(initialPage === 'connection')
   const [showGallery, setShowGallery] = useState(initialPage === 'gallery')
   const [showLicences, setShowLicences] = useState(initialPage === 'licences')
@@ -196,7 +198,14 @@ export function SettingsScreen({ initialPage }: SettingsScreenProps = {}) {
           />
         </InsetGroup>
 
-        <InsetGroup header={strings.settings.appearance}>
+        {/*
+          Theme decides WHICH of the two looks is on; each look row decides what
+          that scheme's whole palette is. Both rows are always shown, including
+          while Theme is pinned to one of them: the other is what the reader gets
+          the moment they pin the other way or go back to System, and a setting
+          that hides until it is relevant is a setting nobody finds.
+        */}
+        <InsetGroup footer={strings.settings.lookHint} header={strings.settings.appearance}>
           <SegmentedRow
             label={strings.settings.theme}
             onChange={(value: Appearance) => setAppearance(value)}
@@ -205,11 +214,18 @@ export function SettingsScreen({ initialPage }: SettingsScreenProps = {}) {
             value={appearance}
           />
           <SegmentedRow
-            label={strings.settings.wallpaper}
-            onChange={(value: WallpaperName) => setWallpaper(value)}
-            options={WALLPAPER_OPTIONS}
-            testID="settings-wallpaper"
-            value={wallpaper}
+            label={strings.settings.lightLook}
+            onChange={(value: LookName) => setLook('light', value)}
+            options={LOOK_OPTIONS}
+            testID="settings-look-light"
+            value={lightLook}
+          />
+          <SegmentedRow
+            label={strings.settings.darkLook}
+            onChange={(value: LookName) => setLook('dark', value)}
+            options={LOOK_OPTIONS}
+            testID="settings-look-dark"
+            value={darkLook}
           />
         </InsetGroup>
 

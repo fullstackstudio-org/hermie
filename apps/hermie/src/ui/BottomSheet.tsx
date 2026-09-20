@@ -31,7 +31,7 @@ import { KEYBOARD_AVOID_BEHAVIOR } from './keyboard'
 import { Text } from './primitives'
 import { useTheme } from './theme'
 import { Icon, ICON_SIZE } from './Icon'
-import { REGULAR_LAYOUT_MIN_WIDTH, SCRIM_COLOR, SHEET_MAX_WIDTH, SIDEBAR_WIDTH, TAP_SLOP, WINDOW_GAP } from './tokens'
+import { REGULAR_LAYOUT_MIN_WIDTH, SHEET_MAX_WIDTH, SIDEBAR_WIDTH, TAP_SLOP, WINDOW_GAP } from './tokens'
 import { useEscapeKey } from './useEscapeKey'
 
 export interface BottomSheetProps {
@@ -213,7 +213,7 @@ export function BottomSheet({
             // to it.
             disabled={blocking}
             onPress={onRequestClose}
-            style={{ backgroundColor: SCRIM_COLOR, flex: 1 }}
+            style={{ backgroundColor: theme.scrim, flex: 1 }}
             testID={testID ? `${testID}-backdrop` : 'sheet-backdrop'}
           />
         </Animated.View>

@@ -29,7 +29,6 @@ import { Animated, Easing, Pressable, StyleSheet } from 'react-native'
 
 import { strings } from '../i18n/strings'
 import { useTheme } from '../ui/theme'
-import { SCRIM_COLOR } from '../ui/tokens'
 
 export type PanelScrimProps = {
   /** An overlay is open over this panel. */
@@ -82,7 +81,7 @@ export function PanelScrim({ onPress, open, radius, testID }: PanelScrimProps) {
       pointerEvents={open ? 'auto' : 'none'}
       style={[
         StyleSheet.absoluteFill,
-        { backgroundColor: SCRIM_COLOR, borderRadius: radius, opacity: progress, overflow: 'hidden' }
+        { backgroundColor: theme.scrim, borderRadius: radius, opacity: progress, overflow: 'hidden' }
       ]}
       // The dim itself, separately reachable from the pressable inside it: the
       // radius and the fill are what a test has to be able to state, and the

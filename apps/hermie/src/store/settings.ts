@@ -18,7 +18,8 @@ import type { Verbosity } from '@hermie/transcript'
 import { create } from 'zustand'
 
 import { keyValueStore } from '../platform/key-value-store'
-import { DEFAULT_WALLPAPER, WALLPAPER_ORDER, type WallpaperName } from '../ui/tokens'
+import { asLookName, DEFAULT_LOOK, type LookName } from '../ui/looks'
+import { type Scheme } from '../ui/tokens'
 
 /** `system` follows the OS; the other two pin the app regardless of it. */
 export type Appearance = 'system' | 'light' | 'dark'
@@ -44,18 +45,22 @@ interface PersistedChatView {
   defaults: ChatViewSettings
   perChat: Record<string, Partial<ChatViewSettings>>
   appearance?: Appearance
-  wallpaper?: WallpaperName
+  lightLook?: LookName
+  darkLook?: LookName
+  /**
+   * What `lightLook` and `darkLook` replaced: ONE wallpaper for both schemes.
+   *
+   * Still read, never written. A build that only changed the backdrop stored the
+   * name here, and the honest migration is to give that name to both schemes —
+   * the reader picked Slate and got Slate, whichever appearance they were in.
+   */
+  wallpaper?: string
 }
 
 const APPEARANCES: readonly Appearance[] = ['system', 'light', 'dark']
 
 const asAppearance = (value: unknown): Appearance | undefined =>
   typeof value === 'string' && (APPEARANCES as readonly string[]).includes(value) ? (value as Appearance) : undefined
-
-const asWallpaper = (value: unknown): WallpaperName | undefined =>
-  typeof value === 'string' && (WALLPAPER_ORDER as readonly string[]).includes(value)
-    ? (value as WallpaperName)
-    : undefined
 
 const VERBOSITY: readonly Verbosity[] = ['quiet', 'normal', 'verbose']
 
@@ -82,8 +87,16 @@ export interface SettingsState {
   defaults: ChatViewSettings
   perChat: Record<string, Partial<ChatViewSettings>>
   appearance: Appearance
-  /** Which of the three gradient wallpapers the glass floats over. */
-  wallpaper: WallpaperName
+  /**
+   * Which colour preset each scheme resolves to.
+   *
+   * TWO settings and not one, which is the owner's requirement rather than a
+   * convenience: a preset is a complete palette for one scheme, and a reader on
+   * System is in both schemes over the course of a day. One shared name would
+   * force whichever choice looks right at night onto the daytime window.
+   */
+  lightLook: LookName
+  darkLook: LookName
   /** False until the first disk read finishes; screens paint the defaults meanwhile. */
   loaded: boolean
   hydrate: () => Promise<void>
@@ -91,8 +104,30 @@ export interface SettingsState {
   setChatView: (botName: string, patch: Partial<ChatViewSettings>) => void
   resetChatView: (botName: string) => void
   setAppearance: (appearance: Appearance) => void
-  setWallpaper: (wallpaper: WallpaperName) => void
+  setLook: (scheme: Scheme, look: LookName) => void
   reset: () => void
+}
+
+/**
+ * The two looks a stored blob asks for.
+ *
+ * Exported because it is the migration, and a migration nobody can call is a
+ * migration nobody can test: `__tests__/settings-looks.test.ts` hands it the
+ * shapes three builds have written.
+ */
+export function looksFromStored(stored: Pick<PersistedChatView, 'lightLook' | 'darkLook' | 'wallpaper'> | null | undefined): {
+  lightLook: LookName
+  darkLook: LookName
+} {
+  // The old single setting, if this blob is from a build that had one. It answers
+  // for whichever of the two new names is missing, so a half-written blob from an
+  // interrupted upgrade still lands somewhere deliberate.
+  const migrated = asLookName(stored?.wallpaper)
+
+  return {
+    lightLook: asLookName(stored?.lightLook) ?? migrated ?? DEFAULT_LOOK,
+    darkLook: asLookName(stored?.darkLook) ?? migrated ?? DEFAULT_LOOK
+  }
 }
 
 let writeQueue: Promise<void> = Promise.resolve()
@@ -110,16 +145,17 @@ function persist(state: PersistedChatView): void {
 export const useSettingsStore = create<SettingsState>((set, get) => {
   /** Write whatever is in the store now; every setter calls this after its `set`. */
   const save = (): void => {
-    const { defaults, perChat, appearance, wallpaper } = get()
+    const { defaults, perChat, appearance, lightLook, darkLook } = get()
 
-    persist({ defaults, perChat, appearance, wallpaper })
+    persist({ defaults, perChat, appearance, lightLook, darkLook })
   }
 
   return {
     defaults: DEFAULT_CHAT_VIEW,
     perChat: {},
     appearance: DEFAULT_APPEARANCE,
-    wallpaper: DEFAULT_WALLPAPER,
+    lightLook: DEFAULT_LOOK,
+    darkLook: DEFAULT_LOOK,
     loaded: false,
 
     async hydrate() {
@@ -138,7 +174,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         defaults: { ...DEFAULT_CHAT_VIEW, ...asPatch(stored?.defaults) },
         perChat,
         appearance: asAppearance(stored?.appearance) ?? DEFAULT_APPEARANCE,
-        wallpaper: asWallpaper(stored?.wallpaper) ?? DEFAULT_WALLPAPER,
+        ...looksFromStored(stored),
         loaded: true
       })
     },
@@ -166,8 +202,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       save()
     },
 
-    setWallpaper(wallpaper) {
-      set({ wallpaper })
+    setLook(scheme, look) {
+      set(scheme === 'dark' ? { darkLook: look } : { lightLook: look })
       save()
     },
 
@@ -176,7 +212,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         defaults: DEFAULT_CHAT_VIEW,
         perChat: {},
         appearance: DEFAULT_APPEARANCE,
-        wallpaper: DEFAULT_WALLPAPER,
+        lightLook: DEFAULT_LOOK,
+        darkLook: DEFAULT_LOOK,
         loaded: false
       })
     }
