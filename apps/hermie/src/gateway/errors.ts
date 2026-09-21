@@ -98,7 +98,12 @@ export function describeConnectionError(error: unknown, baseUrl: string): string
       return strings.errors.server(error.status ?? 500)
     case 'incompatible':
       return strings.errors.incompatible
+    case 'protocol':
+      return strings.errors.protocol
     default:
+      // `config` lands here, and keeps the gateway client's own wording on
+      // purpose: "that is not a valid address: …" says more than any sentence
+      // this table could put in its place.
       return error.message || strings.errors.unknown
   }
 }

@@ -18,8 +18,24 @@ export {
   SECRET_KEYS,
   type StoredGatewayConfig
 } from './config'
+export { ConnectionStateScreen, type ConnectionStateScreenProps, useConnectionNotice } from './ConnectionState'
+export {
+  type ConnectionAction,
+  type ConnectionNotice,
+  connectionNotice,
+  type ConnectionNoticeInput,
+  type ConnectionNoticeKind,
+  describeGatewayAddress,
+  type GatewayAddressParts,
+  RESOLVED_STATUSES
+} from './connection-notice'
 export { describeConnectionError, describeProbeError, describeSignInError, hostOf } from './errors'
-export { GatewayProvider, type GatewayContextValue, type GatewayPhase, useGateway } from './GatewayProvider'
-export { ReauthBanner } from './ReauthBanner'
+export {
+  GatewayProvider,
+  type GatewayContextValue,
+  type GatewayPhase,
+  type OnboardingIntent,
+  useGateway
+} from './GatewayProvider'
 export { type ConnectionStoreState, useConnectionStore } from './store'
 export { chatGatewayFor, type ChatGateway, type RestMessagesOptions } from './link'

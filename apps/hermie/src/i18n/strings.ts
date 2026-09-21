@@ -259,7 +259,8 @@ export const strings = {
     signOut: 'Sign out',
     signOutHint: 'Clears the stored credentials and keeps the gateway address.',
     changeGateway: 'Change gateway',
-    changeGatewayHint: 'Forgets this gateway completely and starts setup again.',
+    changeGatewayHint:
+      'Reopens setup with this address filled in. Nothing stored is forgotten until you apply a different gateway.',
     changeGatewayConfirm: 'Forget this gateway and everything stored for it?',
     confirm: 'Forget it',
     keepIt: 'Keep it',
@@ -274,7 +275,12 @@ export const strings = {
     showThinking: 'Show thinking',
     appearance: 'APPEARANCE',
     theme: 'Theme',
-    themeOptions: { system: 'System', light: 'Light', dark: 'Dark' }
+    themeOptions: { system: 'System', light: 'Light', dark: 'Dark' },
+    scheme: 'Scheme',
+    host: 'Host',
+    port: 'Port',
+    forgetGateway: 'Forget this gateway',
+    forgetGatewayHint: 'Deletes the address and the credentials from this device and starts setup empty.'
   },
 
   connection: {
@@ -295,6 +301,41 @@ export const strings = {
       action: 'Sign in',
       tokenAction: 'Update token',
       saving: 'Signing in…'
+    },
+
+    /**
+     * The screen the app stops on when the stored gateway cannot be used at
+     * all. It always names the address it is talking about, because the reason
+     * it exists is an install that inherited an address the user never typed.
+     */
+    stopped: {
+      titles: {
+        config: 'This gateway refused the connection',
+        takenOver: 'Another client took this connection over',
+        chatOff: 'Chat is switched off on this gateway',
+        tls: 'This gateway’s certificate was rejected',
+        incompatible: 'This gateway is too old',
+        protocol: 'This gateway answered in a way Hermie cannot read',
+        not_hermes: 'This address is not a Hermes gateway',
+        auth: 'Signed out of this gateway'
+      },
+      hints: {
+        config:
+          'If the gateway moved, change the address stored here to the one the gateway publishes as its public URL.',
+        tls: 'A self-signed certificate has to be installed and trusted on this device before Hermie can use it.',
+        takenOver: 'Re-check reclaims the connection once the other client has let go.',
+        not_hermes: 'Check the port and any path prefix — something else is answering on this address.',
+        auth: 'Signing in again keeps this gateway. Signing out forgets only the credentials.'
+      },
+      gateway: 'GATEWAY',
+      address: 'Address',
+      notSignedIn: 'Not signed in',
+      recheck: 'Re-check',
+      rechecking: 'Checking…',
+      changeGateway: 'Change gateway',
+      changeGatewayHint:
+        'Opens setup with this address filled in. Your sign-in is kept until a different gateway is applied.',
+      signOut: 'Sign out'
     }
   },
 
@@ -320,6 +361,8 @@ export const strings = {
     closeAbnormal:
       'The WebSocket closed without a reason. A proxy in front of the gateway usually has to be configured to pass WebSocket upgrades through.',
     incompatible: 'This gateway is too old for Hermie. Update Hermes on the gateway.',
-    unknown: 'Something went wrong.'
+    unknown: 'Something went wrong.',
+    protocol:
+      'The gateway’s answer did not follow the protocol Hermie speaks. A proxy in front of it that rewrites or buffers responses is the usual cause.'
   }
 } as const

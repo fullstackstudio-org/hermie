@@ -42,10 +42,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   preferences.
 - `GatewayProvider`: one `GatewayConnection` for the app's lifetime, built from the stored
   configuration at startup, following the app lifecycle and connectivity, with connection state in a
-  store any screen can subscribe to. An expired session raises a banner that signs in where you are
-  and resumes the dial loop.
-- A Settings screen with the gateway, the live connection status, sign-out, change-gateway, and the
-  developer connection test.
+  store any screen can subscribe to.
+- A stopped-connection screen for the failures waiting cannot fix: a gateway that refuses the
+  address, a rejected certificate, a version that is too old, an answer that breaks the protocol, an
+  address that is not a gateway, and credentials that are gone. It names the stored address — scheme,
+  host, port — and who the gateway last said you were, explains the failure in one sentence with a
+  hint where there is one left to give, and offers re-check, change gateway and sign out. On a gated
+  gateway it also signs in where you stand, which is what the expired-session banner used to do.
+- A Settings screen with the gateway address broken into its parts, the live connection status,
+  sign-out, a non-destructive change-gateway that reopens setup with the address filled in, a
+  separate confirmed "forget this gateway", and the developer connection test.
 - English UI strings collected in `src/i18n/strings.ts`, and design tokens updated to the Messenger
   direction from `design/tokens.md`.
 - A connectivity seam (`src/platform/net-info.ts`) so that macOS, where NetInfo has no native module,

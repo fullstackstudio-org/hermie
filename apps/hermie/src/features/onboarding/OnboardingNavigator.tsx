@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native'
 
-import { saveGatewaySetup, type StoredGatewayConfig } from '../../gateway/config'
+import { clearCredentials, saveGatewaySetup, type StoredGatewayConfig } from '../../gateway/config'
 import { describeConnectionError } from '../../gateway/errors'
 import { strings } from '../../i18n/strings'
 import { KEYBOARD_AVOID_BEHAVIOR } from '../../ui/keyboard'
@@ -32,6 +32,12 @@ export interface OnboardingNavigatorProps {
   /** Resuming after a sign-out: the address survives, the credentials do not. */
   resumeConfig?: StoredGatewayConfig | null
   onComplete: () => void | Promise<void>
+  /**
+   * Offered when the wizard was opened over a gateway that is still configured
+   * — "Change gateway" — so that looking at the address does not commit to
+   * replacing it.
+   */
+  onCancel?: () => void | Promise<void>
   initialStep?: OnboardingStep
   initialDraft?: OnboardingDraft
   /** Passed through to the address step; tests drive it to zero. */
@@ -50,6 +56,7 @@ export interface OnboardingNavigatorProps {
 export function OnboardingNavigator({
   resumeConfig = null,
   onComplete,
+  onCancel,
   initialStep,
   initialDraft,
   probeDebounceMs
@@ -102,8 +109,20 @@ export function OnboardingNavigator({
     setSaveError(null)
 
     try {
+      const config = configFromDraft(draft)
+
+      // "Change gateway" leaves the old gateway's credentials in place so the
+      // trip can be abandoned. This is the moment they stop belonging to
+      // anything: a different address means the stored access token, refresh
+      // token and session token were minted by a gateway this app no longer
+      // talks to, and leaving them behind would hand the next sign-in a
+      // credential from somewhere else.
+      if (resumeConfig && resumeConfig.baseUrl !== config.baseUrl) {
+        await clearCredentials()
+      }
+
       await saveGatewaySetup({
-        config: configFromDraft(draft),
+        config,
         extraHeaders: headerRecord(draft.headers),
         tokens: draft.tokens,
         sessionToken: draft.sessionToken.trim() || null
@@ -113,7 +132,7 @@ export function OnboardingNavigator({
       setSaveError(strings.onboarding.done.saveFailed(describeConnectionError(error, draft.baseUrl ?? '')))
       setSaving(false)
     }
-  }, [draft, onComplete])
+  }, [draft, onComplete, resumeConfig])
 
   const advance = () => {
     if (step === 'done') {
@@ -200,6 +219,15 @@ export function OnboardingNavigator({
           {step === 'welcome' ? null : (
             <Button title={strings.common.back} variant="secondary" onPress={goBack} disabled={saving} />
           )}
+          {onCancel ? (
+            <Button
+              disabled={saving}
+              onPress={() => void onCancel()}
+              testID="onboarding-cancel"
+              title={strings.common.cancel}
+              variant="secondary"
+            />
+          ) : null}
         </View>
       </KeyboardAvoidingView>
     </Screen>

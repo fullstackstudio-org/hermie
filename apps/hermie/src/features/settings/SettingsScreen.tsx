@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native'
 
 import { chatStrings } from '../../chat-ui'
 import { useGateway } from '../../gateway'
+import { describeGatewayAddress } from '../../gateway/connection-notice'
 import { strings } from '../../i18n/strings'
 import { type Appearance, useSettingsStore } from '../../store/settings'
 import { InsetButtonRow, InsetGroup, InsetValueRow, Screen, Text } from '../../ui/primitives'
@@ -27,14 +28,14 @@ const APPEARANCE_OPTIONS: { value: Appearance; label: string }[] = [
 
 export function SettingsScreen() {
   const theme = useTheme()
-  const { config, status, signOut, changeGateway } = useGateway()
+  const { config, status, signOut, changeGateway, forgetGateway } = useGateway()
   const defaults = useSettingsStore(state => state.defaults)
   const appearance = useSettingsStore(state => state.appearance)
   const setDefaults = useSettingsStore(state => state.setDefaults)
   const setAppearance = useSettingsStore(state => state.setAppearance)
   const [showConnectionTest, setShowConnectionTest] = useState(false)
   const [showGallery, setShowGallery] = useState(false)
-  const [confirmingChange, setConfirmingChange] = useState(false)
+  const [confirmingForget, setConfirmingForget] = useState(false)
 
   if (showConnectionTest) {
     return <DebugConnectionScreen onClose={() => setShowConnectionTest(false)} />
@@ -45,6 +46,9 @@ export function SettingsScreen() {
   }
 
   const token = config?.authMode === 'session_token'
+  // The same parts the stopped-connection screen prints, so an address checked
+  // in Settings and an address blamed by an error read identically.
+  const address = describeGatewayAddress(config?.baseUrl)
 
   return (
     <Screen padded={false}>
@@ -60,7 +64,10 @@ export function SettingsScreen() {
         <Text variant="display">{strings.settings.title}</Text>
 
         <InsetGroup header={strings.settings.gateway}>
-          <InsetValueRow label={strings.settings.address} value={config?.baseUrl ?? strings.settings.unknown} />
+          <InsetValueRow label={strings.settings.address} value={address.url} mono />
+          <InsetValueRow label={strings.settings.host} value={address.host} />
+          <InsetValueRow label={strings.settings.scheme} value={address.scheme} />
+          <InsetValueRow label={strings.settings.port} value={address.port} />
           <InsetValueRow
             label={strings.settings.provider}
             value={
@@ -82,22 +89,27 @@ export function SettingsScreen() {
             detail={strings.settings.signOutHint}
             onPress={() => void signOut()}
           />
-          {confirmingChange ? (
+          <InsetButtonRow
+            title={strings.settings.changeGateway}
+            detail={strings.settings.changeGatewayHint}
+            onPress={() => void changeGateway()}
+          />
+          {confirmingForget ? (
             <InsetButtonRow
               title={strings.settings.confirm}
               tone="danger"
               detail={strings.settings.changeGatewayConfirm}
-              onPress={() => void changeGateway()}
+              onPress={() => void forgetGateway()}
             />
           ) : null}
-          {confirmingChange ? (
-            <InsetButtonRow title={strings.settings.keepIt} tone="text" onPress={() => setConfirmingChange(false)} />
+          {confirmingForget ? (
+            <InsetButtonRow title={strings.settings.keepIt} tone="text" onPress={() => setConfirmingForget(false)} />
           ) : (
             <InsetButtonRow
-              title={strings.settings.changeGateway}
+              title={strings.settings.forgetGateway}
               tone="danger"
-              detail={strings.settings.changeGatewayHint}
-              onPress={() => setConfirmingChange(true)}
+              detail={strings.settings.forgetGatewayHint}
+              onPress={() => setConfirmingForget(true)}
             />
           )}
         </InsetGroup>

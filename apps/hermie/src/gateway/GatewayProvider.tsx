@@ -21,10 +21,22 @@ import { useConnectionStore } from './store'
  */
 export type GatewayPhase = 'loading' | 'onboarding' | 'connected'
 
+/**
+ * What the wizard should open on when `phase` is `onboarding`.
+ *
+ * `fresh` is a first run, `signin` is a sign-out with the address still stored,
+ * and `address` is the way out of a gateway that cannot be used: setup reopens
+ * on its address step with the stored address filled in, and nothing on disk
+ * has been touched, so the trip is cancellable.
+ */
+export type OnboardingIntent = 'fresh' | 'signin' | 'address'
+
 export interface GatewayContextValue {
   phase: GatewayPhase
   /** Set when the user signed out: the address survives, the credentials do not. */
   resumeConfig: StoredGatewayConfig | null
+  /** Which step the wizard opens on, and whether it can be backed out of. */
+  resumeIntent: OnboardingIntent
   connection: GatewayConnection | null
   status: ConnectionStatus
   lastError: GatewayError | null
@@ -37,8 +49,13 @@ export interface GatewayContextValue {
   adoptTokens: (tokens: TokenSet) => Promise<void>
   /** Re-read the configuration from disk and connect; the wizard calls this when it finishes. */
   reload: () => Promise<void>
+  /** Dial now, without waiting out the ladder. The connection keeps its own semantics. */
+  retryNow: () => void
   signOut: () => Promise<void>
+  /** Reopen setup on the address step; nothing stored is dropped until a different gateway is saved. */
   changeGateway: () => Promise<void>
+  /** Forget the address and the credentials, and start setup empty. */
+  forgetGateway: () => Promise<void>
 }
 
 const GatewayContext = createContext<GatewayContextValue | null>(null)
@@ -64,6 +81,7 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<GatewayPhase>('loading')
   const [setup, setSetup] = useState<GatewaySetup | null>(null)
   const [resumeConfig, setResumeConfig] = useState<StoredGatewayConfig | null>(null)
+  const [resumeIntent, setResumeIntent] = useState<OnboardingIntent>('fresh')
 
   const connectionRef = useRef<GatewayConnection | null>(null)
   const coordinatorRef = useRef<TokenCoordinator | null>(null)
@@ -109,6 +127,7 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
       setStoredConfig(loaded.config)
       setSetup(loaded)
       setResumeConfig(null)
+      setResumeIntent('fresh')
       setPhase('connected')
       connection.start()
     },
@@ -122,6 +141,7 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
       teardown()
       setSetup(loaded)
       setResumeConfig(loaded?.config ?? null)
+      setResumeIntent(loaded ? 'signin' : 'fresh')
       setPhase('onboarding')
 
       return
@@ -141,20 +161,61 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  /**
+   * Dial now instead of waiting.
+   *
+   * `resume()` is what the connection offers for this: it clears the pause,
+   * resets the ladder to its first rung and dials straight away. It is also the
+   * way back from a stop, because the failures that set `running = false` leave
+   * the object intact and only a fresh dial can prove them wrong. Without a
+   * connection at all — the gateway was configured but never dialled — the
+   * equivalent is to read the configuration again and start one.
+   */
+  const retryNow = useCallback(() => {
+    const connection = connectionRef.current
+
+    if (connection) {
+      connection.resume()
+
+      return
+    }
+
+    void reload()
+  }, [reload])
+
   const signOut = useCallback(async () => {
     const keep = setup?.config ?? null
     teardown()
     await clearCredentials()
     setSetup(null)
     setResumeConfig(keep)
+    setResumeIntent('signin')
     setPhase('onboarding')
   }, [setup, teardown])
 
+  /**
+   * Take the user back to the address step with what is stored still on disk.
+   *
+   * Nothing is cleared here on purpose. The user may be checking a typo against
+   * the gateway rather than moving to another one, and a wizard that wiped the
+   * credentials on the way in would charge them a sign-in for looking. The
+   * wizard clears them itself at the moment a different address is saved.
+   */
   const changeGateway = useCallback(async () => {
+    const keep = setup?.config ?? resumeConfig
+    teardown()
+    setSetup(null)
+    setResumeConfig(keep)
+    setResumeIntent('address')
+    setPhase('onboarding')
+  }, [resumeConfig, setup, teardown])
+
+  const forgetGateway = useCallback(async () => {
     teardown()
     await clearGateway()
     setSetup(null)
     setResumeConfig(null)
+    setResumeIntent('fresh')
     setPhase('onboarding')
   }, [teardown])
 
@@ -187,6 +248,7 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
     () => ({
       phase,
       resumeConfig,
+      resumeIntent,
       connection: connectionRef.current,
       status,
       lastError,
@@ -196,10 +258,26 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
       request,
       adoptTokens,
       reload,
+      retryNow,
       signOut,
-      changeGateway
+      changeGateway,
+      forgetGateway
     }),
-    [adoptTokens, changeGateway, lastError, phase, reload, request, resumeConfig, setup, signOut, status]
+    [
+      adoptTokens,
+      changeGateway,
+      forgetGateway,
+      lastError,
+      phase,
+      reload,
+      request,
+      resumeConfig,
+      resumeIntent,
+      retryNow,
+      setup,
+      signOut,
+      status
+    ]
   )
 
   return <GatewayContext.Provider value={value}>{children}</GatewayContext.Provider>
