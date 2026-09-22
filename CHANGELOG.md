@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The built-in provider's own pages look like the deployment they belong to.** The sign-in,
+  the invitation, the two-factor enrolment, the signed-out page and every refusal were bare
+  HTML — which is what a page looks like when its style sheet has failed to load, and these
+  are the pages a reader is sent to from somewhere else with no way to tell a real one from a
+  page that fetched them. They now carry the same chrome the administration does: the mark, the
+  operator's own branding name, the cards, and light and dark from `prefers-color-scheme`. Still
+  no script, still no external request, still no font to load.
+
 - **`/admin` is a set of pages rather than one long one.** It was a single document with the
   Service, Push, Message cache, Branding, Features and People panels stacked down it — six forms
   sharing one notice and one scroll position, so an operator who pressed Save had to work out
