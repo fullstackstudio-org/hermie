@@ -21,6 +21,7 @@ export type SettingsParamList = {
   MemoryBot: { profile: string }
   Appearance: undefined
   Theme: undefined
+  ThemeEdit: { id: string }
   Privacy: undefined
   Voice: undefined
   Capabilities: undefined
@@ -56,6 +57,7 @@ const ROUTE_SET: Record<SettingsRouteName, true> = {
   MemoryBot: true,
   Appearance: true,
   Theme: true,
+  ThemeEdit: true,
   Privacy: true,
   Voice: true,
   Capabilities: true,

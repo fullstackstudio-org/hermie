@@ -53,6 +53,7 @@ const COMPONENTS: Record<SettingsRouteName, ComponentType<Record<string, never>>
 
   Appearance: Appearance.Page,
   Theme: Theme.Page,
+  ThemeEdit: Theme.EditPage,
 
   Privacy: Privacy.Page,
   Voice: Voice.Page,
