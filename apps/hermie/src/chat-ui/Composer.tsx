@@ -45,6 +45,7 @@ import { useShortcut } from '../ui/useShortcut'
 import { AttachMenu } from './AttachMenu'
 import { FileChip } from './FileChip'
 import { QueuedChip } from './QueuedChip'
+import { revertStrayPasteText } from './paste-revert'
 import { shouldSend } from './send-key'
 import { chatStrings } from './strings'
 import type { AttachChoice, ComposerAttachment, ComposerDictation, SlashFailure, SlashSuggestion } from './types'
@@ -399,6 +400,23 @@ export function Composer({
   const query = useRef(onQuerySlash)
 
   query.current = onQuerySlash
+
+  /**
+   * `value`, read through a ref rather than the prop closed over at render
+   * time.
+   *
+   * The paste shortcut below snapshots `value` the instant ⌘V fires, then asks
+   * the pasteboard something asynchronously — and by the time that answer
+   * comes back, `value` may already have moved on to a LATER render, the way
+   * it does the instant UIKit's own paste inserts a file's path. Reading the
+   * prop straight from that handler's closure would still see the value as of
+   * ⌘V, which is the snapshot, not the answer to "what does the field say
+   * right now" the revert needs. Kept in sync on every render, the same way
+   * `query` above is.
+   */
+  const latestValue = useRef(value)
+
+  latestValue.current = value
 
   /**
    * Where the caret is, so a newline can be inserted at it rather than appended.
@@ -879,6 +897,18 @@ export function Composer({
    * keeps this from ever firing on the web, where `attachPasteListener` above is
    * the whole story and a second read of a pasteboard that does not exist here
    * would only be wasted work.
+   *
+   * ## The snapshot, and why it is taken here rather than never
+   *
+   * "The ordinary paste for plain text" above is not only for words: a file
+   * has a string representation too, once you ask `UIPasteboard` for one — see
+   * `paste-revert.ts`'s module comment for why, and why nothing on this seam
+   * can stop UIKit from inserting it before this handler's `await` even
+   * returns. `before` is the field the instant ⌘V fired, taken synchronously
+   * so nothing else can have touched it yet. Once the pasteboard answers with
+   * a file, `revertStrayPasteText` is asked what changed since — and only when
+   * that shape is exactly "UIKit inserted something here" does it come back
+   * out, leaving a plain-text paste, or a field nothing else touched, alone.
    */
   useShortcut(
     'paste',
@@ -887,9 +917,21 @@ export function Composer({
         return
       }
 
+      const before = { end: selection.current.end, start: selection.current.start, value }
+
       void readPasteboardAttachment().then(files => {
-        if (files.length) {
-          onPasteFiles(files)
+        if (!files.length) {
+          return
+        }
+
+        onPasteFiles(files)
+
+        const reverted = revertStrayPasteText(before, latestValue.current)
+
+        if (reverted) {
+          onChangeText(reverted.value)
+          selection.current = { start: reverted.caret, end: reverted.caret }
+          setCaret({ start: reverted.caret, end: reverted.caret })
         }
       })
     },

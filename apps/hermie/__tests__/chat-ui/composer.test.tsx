@@ -140,6 +140,7 @@ function renderComposerHandle(props: Record<string, unknown> = {}) {
     onAttach: jest.fn(),
     onAttachFile: jest.fn(),
     onChangeText: jest.fn(),
+    onPasteFiles: jest.fn(),
     onQuerySlash: jest.fn(),
     onRemoveAttachment: jest.fn(),
     onSend: jest.fn(),
@@ -1340,7 +1341,7 @@ describe('pasting from the general pasteboard', () => {
     expect(mockReadPasteboardAttachment).not.toHaveBeenCalled()
   })
 
-  it('reports nothing when the pasteboard held only text', async () => {
+  it('reports nothing when the pasteboard held only text, and leaves the field alone', async () => {
     mockHasNativePasteboard = true
     mockReadPasteboardAttachment.mockResolvedValue([])
 
@@ -1351,5 +1352,116 @@ describe('pasting from the general pasteboard', () => {
 
     await waitFor(() => expect(mockReadPasteboardAttachment).toHaveBeenCalled())
     expect(handlers.onPasteFiles).not.toHaveBeenCalled()
+    // A plain-text ⌘V is the field's own `UITextView` doing what it always
+    // does; this seam has nothing to say about it either way.
+    expect(handlers.onChangeText).not.toHaveBeenCalled()
+  })
+
+  it('hands over every file from one paste, none of them dropped or repeated', async () => {
+    mockHasNativePasteboard = true
+    mockReadPasteboardAttachment.mockResolvedValue([
+      { uri: 'file:///tmp/a.pdf', name: 'a.pdf', size: 10, mimeType: 'application/pdf' },
+      { uri: 'file:///tmp/b.pdf', name: 'b.pdf', size: 20, mimeType: 'application/pdf' }
+    ])
+
+    const handlers = renderComposer()
+
+    fireEvent(screen.getByTestId('composer-input'), 'focus')
+    pressPaste()
+
+    await waitFor(() =>
+      expect(handlers.onPasteFiles).toHaveBeenCalledWith([
+        { uri: 'file:///tmp/a.pdf', name: 'a.pdf', size: 10, mimeType: 'application/pdf' },
+        { uri: 'file:///tmp/b.pdf', name: 'b.pdf', size: 20, mimeType: 'application/pdf' }
+      ])
+    )
+    // Called exactly once: two files in one paste are one attach, not two.
+    expect(handlers.onPasteFiles).toHaveBeenCalledTimes(1)
+  })
+
+  /**
+   * The bug the owner rejected: on the Mac, `UIPasteboard` answers `true` to
+   * `hasStrings` for a plain file just as readily as for typed words — see
+   * `paste-revert.ts` — so `UITextView`'s own Edit ▸ Paste inserts the file's
+   * path as text through the ordinary responder chain, entirely outside this
+   * component, before `readPasteboardAttachment` even answers. These three
+   * simulate that by calling `onChangeText` and re-rendering with the new
+   * value BETWEEN `pressPaste()` and the mocked promise resolving — exactly
+   * the order those two independent paths race in on a real Mac.
+   */
+  describe('undoing the stray text a file paste leaves behind', () => {
+    function deferredPaste() {
+      let resolve: (files: unknown[]) => void = () => undefined
+
+      mockReadPasteboardAttachment.mockImplementation(
+        () =>
+          new Promise(r => {
+            resolve = r
+          })
+      )
+
+      return (files: unknown[]) => resolve(files)
+    }
+
+    it('removes a file path pasted into an empty field, and still attaches the file', async () => {
+      mockHasNativePasteboard = true
+
+      const resolvePaste = deferredPaste()
+      const { handlers, rerender } = renderComposerHandle({ value: '' })
+
+      fireEvent(screen.getByTestId('composer-input'), 'focus')
+      pressPaste()
+
+      fireEvent.changeText(screen.getByTestId('composer-input'), 'file:///.file/id=6571367.77787307')
+      rerender({ value: 'file:///.file/id=6571367.77787307' })
+
+      resolvePaste([{ uri: 'file:///tmp/report.pdf', name: 'report.pdf', size: 1, mimeType: 'application/pdf' }])
+
+      await waitFor(() =>
+        expect(handlers.onPasteFiles).toHaveBeenCalledWith([
+          { uri: 'file:///tmp/report.pdf', name: 'report.pdf', size: 1, mimeType: 'application/pdf' }
+        ])
+      )
+      expect(handlers.onChangeText).toHaveBeenLastCalledWith('')
+    })
+
+    it('leaves what was already typed on both sides of a file pasted mid-sentence', async () => {
+      mockHasNativePasteboard = true
+
+      const resolvePaste = deferredPaste()
+      const { handlers, rerender } = renderComposerHandle({ value: 'check this  before you send' })
+
+      fireEvent(screen.getByTestId('composer-input'), 'focus')
+      fireEvent(screen.getByTestId('composer-input'), 'selectionChange', {
+        nativeEvent: { selection: { start: 11, end: 11 } }
+      })
+      pressPaste()
+
+      fireEvent.changeText(screen.getByTestId('composer-input'), 'check this file:///tmp/a.pdf before you send')
+      rerender({ value: 'check this file:///tmp/a.pdf before you send' })
+
+      resolvePaste([{ uri: 'file:///tmp/a.pdf', name: 'a.pdf', size: 1, mimeType: 'application/pdf' }])
+
+      await waitFor(() => expect(handlers.onPasteFiles).toHaveBeenCalled())
+      expect(handlers.onChangeText).toHaveBeenLastCalledWith('check this  before you send')
+    })
+
+    it('does not touch the field when nothing was inserted in between', async () => {
+      // Some builds and some pasteboard contents never trigger the UIKit
+      // quirk at all — an image with no string representation, for one. There
+      // must be nothing here that fires on every file paste regardless.
+      mockHasNativePasteboard = true
+
+      const resolvePaste = deferredPaste()
+      const { handlers } = renderComposerHandle({ value: 'draft' })
+
+      fireEvent(screen.getByTestId('composer-input'), 'focus')
+      pressPaste()
+
+      resolvePaste([{ uri: 'file:///tmp/photo.png', name: 'photo.png', size: 1, mimeType: 'image/png' }])
+
+      await waitFor(() => expect(handlers.onPasteFiles).toHaveBeenCalled())
+      expect(handlers.onChangeText).not.toHaveBeenCalled()
+    })
   })
 })
