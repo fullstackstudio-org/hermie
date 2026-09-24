@@ -57,6 +57,14 @@ export const motion = {
   panel: 420,
   /** The sidebar slide-over, below 900pt. */
   sidebar: 200,
+  /**
+   * A page pushed onto a native-stack navigator, in and out — on the web
+   * target only. iOS and Android already animate a push and its matching pop
+   * with the operating system's own transition (gesture-driven, symmetric,
+   * Reduce-Motion-aware for free); `react-native-screens`' web fallback has
+   * none, which is what `useSettingsPageTransition` fills in for Settings.
+   */
+  page: 300,
   /** One typing dot's rise, and its fall. */
   dot: 340,
   /** The gap between one typing dot and the next. */

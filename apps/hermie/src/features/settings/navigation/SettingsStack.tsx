@@ -11,13 +11,15 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { CommonActions, useNavigation } from '@react-navigation/native'
 import { createContext, useContext, useEffect, useMemo, useRef, type ComponentType } from 'react'
-import { View } from 'react-native'
+import { Animated, Platform } from 'react-native'
 
-import { StackTitleContext } from '../../../ui/chrome'
+import { StackTitleContext, useRouteBelow } from '../../../ui/chrome'
 import { useGlassDepth } from '../../../ui/glass'
+import { useTheme } from '../../../ui/theme'
 import { settingsChain, settingsTitle } from './route-meta'
 import type { SettingsParamList, SettingsRouteName } from './route-names'
 import { SETTINGS_ROUTES, visibleSettingsRouteNames } from './routes'
+import { useSettingsPageTransition } from './useSettingsPageTransition'
 
 const Stack = createNativeStackNavigator<SettingsParamList>()
 
@@ -94,11 +96,22 @@ export function SettingsStack({ initialRoute = 'Root', initialParams, withRoot =
         <Stack.Navigator
           initialRouteName={bottom}
           screenOptions={{
-            // A page inside a glass panel would otherwise slide in over the one
-            // below it with both readable through each other: transparent cards
-            // cross-fade instead of sliding. At depth 0 `Screen` paints an
-            // opaque floor, so the ordinary push is what happens there.
-            ...(inPanel ? ({ animation: 'fade' } as const) : {}),
+            // The web target has no native push/pop transition of its own to
+            // turn off (see `useSettingsPageTransition`): `Screen`'s custom
+            // slide/fade replaces it there, so the navigator's own animation
+            // is switched off rather than left to (not) run alongside it. On
+            // iOS and Android that native transition is the one thing this
+            // change does not touch — see the hook's own note on why.
+            //
+            // A page inside a glass panel would otherwise slide in over the
+            // one below it with both readable through each other: transparent
+            // cards cross-fade instead of sliding. At depth 0 `Screen` paints
+            // an opaque floor, so the ordinary push is what happens there.
+            ...(Platform.OS === 'web'
+              ? ({ animation: 'none' } as const)
+              : inPanel
+                ? ({ animation: 'fade' } as const)
+                : {}),
             contentStyle: { backgroundColor: 'transparent' },
             headerShown: false
           }}
@@ -137,6 +150,19 @@ function screenFor(name: SettingsRouteName): ComponentType<object> {
   function Screen() {
     const { chain, key } = useContext(ChainContext)
     const navigation = useNavigation()
+    const theme = useTheme()
+    // Read fresh every render rather than threaded in as a prop: `Screen` is
+    // built once per route name and cached (`SCREENS`, below), so a closure
+    // over the `inPanel` this particular `<SettingsStack>` render saw would go
+    // stale the moment a DIFFERENT instance (a different depth, a different
+    // layout) reused the same cached component.
+    const inPanel = useGlassDepth() > 0
+    const below = useRouteBelow()
+    const { pointerEvents, style } = useSettingsPageTransition(
+      below !== undefined,
+      inPanel ? 'fade' : 'slide',
+      theme.reduceMotion
+    )
 
     useEffect(() => {
       const pending = chain.current
@@ -152,9 +178,9 @@ function screenFor(name: SettingsRouteName): ComponentType<object> {
     }, [chain, key, navigation])
 
     return (
-      <View style={{ flex: 1 }} testID={`settings-page-${name}`}>
+      <Animated.View pointerEvents={pointerEvents} style={[{ flex: 1 }, style]} testID={`settings-page-${name}`}>
         <Page />
-      </View>
+      </Animated.View>
     )
   }
 
