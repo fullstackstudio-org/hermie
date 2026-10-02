@@ -52,6 +52,10 @@ public protocol GatewayLink: Sendable {
   /// unclaimed rather than late, and never at the cost of a sign-in.
   func claimTurn(_ runtimeSessionID: String) async
 
+  /// Wait until every frame queued so far has been handed to the socket, or
+  /// `limit` has passed: the last answers before a shutdown.
+  func flushWrites(within limit: Duration) async
+
   func start() async
   func stop() async
   func pause() async
@@ -147,6 +151,19 @@ public struct InboundRequest: Sendable {
 
   /// The typed reading.
   public var body: ServerRequestBody { request.body }
+}
+
+extension GatewayLink {
+  /// A link with no writer of its own has nothing to wait for.
+  public func flushWrites(within limit: Duration) async {}
+}
+
+extension ConnectionLink {
+  /// The connection's writer (`GatewayConnection.flushWrites`). Here rather
+  /// than beside the rest of `ConnectionLink` in `GatewaySession.swift`.
+  public func flushWrites(within limit: Duration) async {
+    await connection.flushWrites(within: limit)
+  }
 }
 
 extension GatewayLink {
