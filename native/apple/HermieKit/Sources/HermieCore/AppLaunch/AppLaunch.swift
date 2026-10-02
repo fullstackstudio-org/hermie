@@ -1,4 +1,5 @@
 import Foundation
+import HermieGateway
 import HermieStore
 import Observation
 
@@ -24,6 +25,9 @@ public struct LaunchEnvironment: Sendable {
   public var appGroupContainer: URL?
   public var authenticator: any DeviceAuthenticator
   public var clock: @Sendable () -> Double
+  /// Where the gateways' credentials are read from. The app's is the keychain; anything built by
+  /// hand (tests, previews) gets an empty store in memory and never meets the keychain.
+  public var secrets: any GatewaySecretStorage
   #if DEBUG
     /// Debug builds only: state written before anything reads it, and switches for the UI tests.
     public var testHooks: LaunchTestHooks?
@@ -33,12 +37,14 @@ public struct LaunchEnvironment: Sendable {
     dataDirectory: URL?,
     appGroupContainer: URL? = nil,
     authenticator: any DeviceAuthenticator,
-    clock: @escaping @Sendable () -> Double = AppLock.monotonicMilliseconds
+    clock: @escaping @Sendable () -> Double = AppLock.monotonicMilliseconds,
+    secrets: any GatewaySecretStorage = InMemorySecretStorage()
   ) {
     self.dataDirectory = dataDirectory
     self.appGroupContainer = appGroupContainer
     self.authenticator = authenticator
     self.clock = clock
+    self.secrets = secrets
   }
 
   /**
@@ -52,10 +58,12 @@ public struct LaunchEnvironment: Sendable {
   {
     #if DEBUG
       if let hooks = LaunchTestHooks(arguments: arguments) {
+        // The seeded credentials, in memory: a test run never reads or writes the keychain.
         var environment = LaunchEnvironment(
           dataDirectory: hooks.dataDirectory,
           appGroupContainer: nil,
-          authenticator: hooks.authenticator
+          authenticator: hooks.authenticator,
+          secrets: hooks.secrets
         )
 
         environment.testHooks = hooks
@@ -67,7 +75,8 @@ public struct LaunchEnvironment: Sendable {
     return LaunchEnvironment(
       dataDirectory: defaultDataDirectory(bundle: bundle),
       appGroupContainer: AppGroupContainer.system()?.url,
-      authenticator: SystemAuthenticator()
+      authenticator: SystemAuthenticator(),
+      secrets: SecretStoreStorage(KeychainStore())
     )
   }
 
@@ -106,6 +115,8 @@ public final class AppLaunch {
   public let report: StoreLaunch.Report?
   public let lock: AppLock
   public let gateways: GatewayDirectory
+  /// The session of the active gateway, which the chat list and the chat screens read.
+  public let live: LiveGateway
   /// Told once each, in this order, until dismissed.
   public private(set) var notices: [LaunchNotice]
 
@@ -154,7 +165,12 @@ public final class AppLaunch {
       forcedLock: unknownLock,
       clock: environment.clock
     )
-    self.gateways = GatewayDirectory(store: GatewayRegistryStore(store: store), changes: KeyValueStore(store: store))
+    let gateways = GatewayDirectory(store: GatewayRegistryStore(store: store), changes: KeyValueStore(store: store))
+    self.gateways = gateways
+    self.live = LiveGateway(
+      directory: gateways,
+      connector: LiveGateway.keychainConnector(database: store, secrets: environment.secrets)
+    )
 
     var notices: [LaunchNotice] = []
 
@@ -194,6 +210,7 @@ public final class AppLaunch {
     }
 
     await gateways.load()
+    live.start()
   }
 
   public func dismiss(_ notice: LaunchNotice) {

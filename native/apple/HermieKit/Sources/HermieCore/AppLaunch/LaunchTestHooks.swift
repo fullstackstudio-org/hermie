@@ -1,5 +1,6 @@
 #if DEBUG
   import Foundation
+  import HermieGateway
   import HermieStore
 
   /**
@@ -17,7 +18,8 @@
    - `-HermieFakeAuth fail,ok` the scripted prompt's answers, in order, the last one repeating
    - `-HermieFakeEnrolment biometric|passcode|none|unavailable`
    - `-HermieSeedLock '{"threshold":"5m"}'` the raw text written to `hermie.lock`
-   - `-HermieSeedGateway 'Name|http://host:port'` repeatable; the first becomes active
+   - `-HermieSeedGateway 'Name|http://host:port[|token]'` repeatable; the first becomes active. A
+     third part is the gateway's session token, kept in `secrets` (in memory, never the keychain)
    - `-HermieLaunchTrace YES` record what the lock gate drew, in order, for the first-frame test
    - `-HermieOpenSettings YES` open the Settings window at launch (Mac)
    - `-HermieOpenURL 'hermie://…'` handle a link as if the system had delivered it
@@ -26,7 +28,9 @@
     public var dataDirectory: URL
     public var authenticator: ScriptedAuthenticator
     public var lockSeed: String?
-    public var gatewaySeeds: [(name: String, address: String)]
+    public var gatewaySeeds: [(name: String, address: String, token: String?)]
+    /// The run's credentials: in memory, seeded from `gatewaySeeds`.
+    public let secrets = InMemorySecretStorage()
     public var traceLaunch: Bool
     public var openSettings: Bool
     public var openURL: String?
@@ -74,9 +78,9 @@
       authenticator = ScriptedAuthenticator(enrolment: enrolment, verdicts: verdicts)
       lockSeed = values("-HermieSeedLock").last
       gatewaySeeds = values("-HermieSeedGateway").compactMap { value in
-        let parts = value.split(separator: "|", maxSplits: 1).map(String.init)
+        let parts = value.split(separator: "|", maxSplits: 2).map(String.init)
 
-        return parts.count == 2 ? (parts[0], parts[1]) : nil
+        return parts.count >= 2 ? (parts[0], parts[1], parts.count == 3 ? parts[2] : nil) : nil
       }
       traceLaunch = isOn("-HermieLaunchTrace")
       openSettings = isOn("-HermieOpenSettings")
@@ -101,6 +105,10 @@
         )
 
         _ = try? await registry.add(record)
+
+        if let token = seed.token, let keys = try? GatewaySecretKeys(gatewayID: record.id) {
+          try? secrets.set(keys.sessionToken, token)
+        }
       }
     }
   }
