@@ -6,6 +6,10 @@
 	<string>Build</string>
 	<key>native.about.commit</key>
 	<string>Commit</string>
+	<key>native.chat.unsentAnswer</key>
+	<string>Not sent: the connection dropped. The question comes back when it reconnects; answer it then.</string>
+	<key>native.chatList.signedOut</key>
+	<string>Sign in to this gateway to see its chats.</string>
 	<key>native.commands.find</key>
 	<string>Find…</string>
 	<key>native.commands.newChatWindow</key>

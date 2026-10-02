@@ -13,6 +13,20 @@ enum NativeStrings {
     static var commit: String { String(localized: "native.about.commit", table: "Native", bundle: .module) }
   }
 
+  enum Chat {
+    /// Not sent: the connection dropped. The question comes back when it reconnects; answer it then.
+    static var unsentAnswer: String {
+      String(localized: "native.chat.unsentAnswer", table: "Native", bundle: .module)
+    }
+  }
+
+  enum ChatList {
+    /// Sign in to this gateway to see its chats.
+    static var signedOut: String {
+      String(localized: "native.chatList.signedOut", table: "Native", bundle: .module)
+    }
+  }
+
   enum Commands {
     /// Find…
     static var find: String { String(localized: "native.commands.find", table: "Native", bundle: .module) }

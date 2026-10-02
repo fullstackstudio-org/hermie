@@ -6,6 +6,10 @@
 	<string>Build</string>
 	<key>native.about.commit</key>
 	<string>Commit</string>
+	<key>native.chat.unsentAnswer</key>
+	<string>Niet verstuurd: de verbinding viel weg. De vraag komt terug zodra de verbinding herstelt; beantwoord hem dan.</string>
+	<key>native.chatList.signedOut</key>
+	<string>Meld je aan bij deze gateway om de chats te zien.</string>
 	<key>native.commands.find</key>
 	<string>Zoek…</string>
 	<key>native.commands.newChatWindow</key>

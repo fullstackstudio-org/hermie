@@ -47,6 +47,52 @@
         }
       }
     },
+    "native.chat.unsentAnswer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet: Die Verbindung ist abgebrochen. Die Frage kommt zurück, sobald die Verbindung wieder steht; beantworte sie dann."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent: the connection dropped. The question comes back when it reconnects; answer it then."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet verstuurd: de verbinding viel weg. De vraag komt terug zodra de verbinding herstelt; beantwoord hem dan."
+          }
+        }
+      }
+    },
+    "native.chatList.signedOut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich bei diesem Gateway an, um seine Chats zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to this gateway to see its chats."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meld je aan bij deze gateway om de chats te zien."
+          }
+        }
+      }
+    },
     "native.commands.find" : {
       "extractionState" : "manual",
       "localizations" : {

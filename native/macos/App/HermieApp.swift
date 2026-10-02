@@ -12,6 +12,13 @@ import SwiftUI
 struct HermieApp: App {
   @State private var launch = AppLaunch(environment: .live())
 
+  init() {
+    #if DEBUG
+      // The transcript lab and the item gallery, under Settings → Advanced.
+      DebugScreens.registerTranscriptScreens()
+    #endif
+  }
+
   var body: some Scene {
     WindowGroup(id: ShellScene.main) {
       MainWindow()

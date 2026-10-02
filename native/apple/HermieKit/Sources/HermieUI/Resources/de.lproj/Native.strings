@@ -6,6 +6,10 @@
 	<string>Build</string>
 	<key>native.about.commit</key>
 	<string>Commit</string>
+	<key>native.chat.unsentAnswer</key>
+	<string>Nicht gesendet: Die Verbindung ist abgebrochen. Die Frage kommt zurück, sobald die Verbindung wieder steht; beantworte sie dann.</string>
+	<key>native.chatList.signedOut</key>
+	<string>Melde dich bei diesem Gateway an, um seine Chats zu sehen.</string>
 	<key>native.commands.find</key>
 	<string>Suchen…</string>
 	<key>native.commands.newChatWindow</key>

@@ -1,3 +1,4 @@
+import HermieCore
 import HermieTranscript
 import SwiftUI
 
@@ -10,6 +11,7 @@ struct ApprovalCardView: View {
   let presentation: Presentation
 
   @Environment(\.transcriptItemActions) private var actions
+  @Environment(\.transcriptCardNotices) private var notices
 
   var body: some View {
     if item.state == .open {
@@ -47,6 +49,7 @@ struct ApprovalCardView: View {
           .font(.caption)
           .foregroundStyle(.secondary)
       }
+      CardNotice(text: notices[item.requestID])
     }
     .cardSurface(tint: .orange)
     .accessibilityElement(children: .contain)
@@ -111,6 +114,7 @@ struct ClarifyCardView: View {
   let presentation: Presentation
 
   @Environment(\.transcriptItemActions) private var actions
+  @Environment(\.transcriptCardNotices) private var notices
   @State private var step = 0
   @State private var choices: [String: Set<String>] = [:]
   @State private var freeText: [String: String] = [:]
@@ -179,6 +183,7 @@ struct ClarifyCardView: View {
             .accessibilityIdentifier("clarify.next")
         }
       }
+      CardNotice(text: notices[item.requestID])
     }
     .cardSurface(tint: .accentColor)
     .accessibilityElement(children: .contain)
@@ -279,5 +284,25 @@ struct ClarifyCardView: View {
     let answers = collectedAnswers()
     guard !answers.isEmpty else { return }
     actions.answerClarify(item, answers)
+  }
+}
+
+/// Why an answer given on this card did not go out (`ChatModel.cardNotices`), under its buttons.
+struct CardNotice: View {
+  let text: String?
+
+  var body: some View {
+    if let text, !text.isEmpty {
+      Label {
+        Text(text == ChatModel.unsentAnswerNotice ? NativeStrings.Chat.unsentAnswer : text)
+          .fixedSize(horizontal: false, vertical: true)
+      } icon: {
+        Image(systemName: "exclamationmark.triangle")
+          .foregroundStyle(.orange)
+      }
+      .font(.callout)
+      .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("card.notice")
+    }
   }
 }

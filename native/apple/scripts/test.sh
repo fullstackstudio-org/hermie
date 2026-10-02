@@ -24,7 +24,10 @@
 #                                                (the app shell's HermieShellUITests and the
 #                                                transcript lab's HermieLab) on a throwaway
 #                                                iPhone and a throwaway iPad, created for the
-#                                                run and deleted after it. HERMIE_SIM_PAD_TYPE
+#                                                run and deleted after it, with a fake gateway on
+#                                                this Mac for the chat screen's test (it needs
+#                                                node and the workspace, and skips itself without
+#                                                them). HERMIE_SIM_PAD_TYPE
 #                                                overrides the iPad type (default iPad Pro
 #                                                11-inch (M5)).
 #   native/apple/scripts/test.sh --ui-mac        also run the transcript lab's UI tests (HermieLab)
@@ -181,7 +184,11 @@ if [[ "$ui" == true ]]; then
 
   # Devices of their own, deleted on the way out whatever happens.
   ui_devices=()
+  fake_pid=""
   ui_cleanup() {
+    if [[ -n "$fake_pid" ]]; then
+      kill "$fake_pid" >/dev/null 2>&1 || true
+    fi
     for device in "${ui_devices[@]}"; do
       xcrun simctl shutdown "$device" >/dev/null 2>&1 || true
       xcrun simctl delete "$device" >/dev/null 2>&1 || true
@@ -192,6 +199,33 @@ if [[ "$ui" == true ]]; then
     fi
   }
   trap ui_cleanup EXIT
+
+  # The chat screen's UI test talks to a fake gateway on this Mac, which the simulator reaches on
+  # its loopback. Its address and token reach the test runner through TEST_RUNNER_ variables;
+  # without node or the workspace the test skips itself.
+  if command -v node >/dev/null 2>&1 && [[ -f "$repo_dir/node_modules/tsx/package.json" ]]; then
+    fake_log="$(mktemp -t hermie-ui-fake-gateway)"
+    fake_token="ui-test-$RANDOM$RANDOM"
+    (cd "$repo_dir" && exec node --import tsx packages/fake-gateway/src/cli.ts --port 0 --auth token \
+      --token "$fake_token" --stream-delay 150 --history-rows 40 >"$fake_log" 2>&1) &
+    fake_pid=$!
+    fake_url=""
+    for _ in $(seq 1 100); do
+      fake_url="$(sed -n 's/^fake gateway listening on \(http[^ ]*\).*/\1/p' "$fake_log" | head -1)"
+      [[ -n "$fake_url" ]] && break
+      sleep 0.1
+    done
+    if [[ -z "$fake_url" ]]; then
+      echo "The fake gateway for the UI tests did not start:" >&2
+      cat "$fake_log" >&2
+      exit 1
+    fi
+    export TEST_RUNNER_HERMIE_FAKE_GATEWAY="$fake_url"
+    export TEST_RUNNER_HERMIE_FAKE_GATEWAY_TOKEN="$fake_token"
+    echo "Fake gateway for the UI tests at $fake_url"
+  else
+    echo "No node or workspace: the chat screen's UI test will skip itself." >&2
+  fi
 
   ui_devices+=("$(xcrun simctl create "Hermie UI tests iPhone $$" "$phone_type" "$ui_runtime")")
   ui_devices+=("$(xcrun simctl create "Hermie UI tests iPad $$" "$pad_type" "$ui_runtime")")

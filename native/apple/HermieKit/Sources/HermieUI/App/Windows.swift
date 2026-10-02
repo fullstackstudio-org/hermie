@@ -42,6 +42,8 @@ public struct MainWindow: View {
       RootView()
     }
     .environment(router)
+    .environment(launch.live)
+    .modifier(TestProbes(launch: launch))
     .focusedSceneValue(\.appRouter, router)
     .privacyCover(launch.lock)
     .onOpenURL { url in
@@ -53,6 +55,7 @@ public struct MainWindow: View {
       }
 
       ApplicationActivity.follow(launch.lock)
+      LiveGatewayActivity.follow(launch.live)
 
       #if DEBUG
         if let link = launch.environment.testHooks?.openURL, let url = URL(string: link) {
@@ -117,11 +120,27 @@ public struct ChatWindow: View {
         }
       }
     }
+    .environment(launch.live)
+    .modifier(TestProbes(launch: launch))
     .privacyCover(launch.lock)
     .task {
       ApplicationActivity.follow(launch.lock)
+      LiveGatewayActivity.follow(launch.live)
       await launch.start()
     }
+  }
+}
+
+/// Debug builds launched by a UI test: the chat screen's probe on. Nothing in any other build.
+private struct TestProbes: ViewModifier {
+  let launch: AppLaunch
+
+  func body(content: Content) -> some View {
+    #if DEBUG
+      content.environment(\.chatTestProbe, launch.environment.testHooks != nil)
+    #else
+      content
+    #endif
   }
 }
 
