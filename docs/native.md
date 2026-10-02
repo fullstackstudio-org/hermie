@@ -10,8 +10,9 @@ layout and the parity rule). [native/README.md](../native/README.md) has the dir
 milestones.
 
 **Where things stand.** The transcript engine, the gateway client (connection, sign-in, REST), the
-stores and the session runtime (`GatewaySession`, `TranscriptStore`, `BotRoster`) are written and
-tested; the app shell, the settings and the chat screens are being built.
+stores, the session runtime (`GatewaySession`, `TranscriptStore`, `BotRoster`), the app shell, the
+chat list and the chat screen are written and tested; setup, sign-in and the composer are being
+built.
 Anything below that says "will" describes a rule for code that has not been written yet.
 
 ## What you need
@@ -248,6 +249,15 @@ is placed, the store waits until it has taken in up to the connection's `seq` wa
 that preceded the answer cannot arrive after it. Snapshots reach the main actor at most once per
 frame. `Tests/HermieCoreTests/Runtime` replays the `contract/transcript/streams` scenarios through it.
 
+`LiveGateway` (`HermieCore/LiveGateway.swift`) is the app's one live session (ADR-0024). `AppLaunch`
+owns it; it follows the registry's active gateway, shuts the old session down before it builds the
+next, and reads the registry without ever writing it. A `Connector` builds each session: the app's
+reads the gateway's secrets from the keychain in the Expo app's formats
+(`LiveGateway.keychainConnector`), a test hands in one over a scripted link, and a debug build
+launched by a UI test reads them from memory (`LaunchTestHooks`). A connector that finds nothing to
+sign in with leaves the phase at `signedOut`; `reconnect()` builds the session again after a
+sign-in.
+
 ### Known divergences
 
 The port answers like the TypeScript on every input the TypeScript tests use. On malformed or
@@ -291,7 +301,10 @@ under [What is still open](#what-is-still-open).
 - **A delta re-renders one row.** `TranscriptListRow` is `Equatable` on its item, and
   `TranscriptRow` compares in O(1) on a stamp taken when it is built: the id, the item's `version`, the
   presentation, and whether the selectors took the thought away. This relies on the engine's rule
-  that every mutation of an item bumps its `version`.
+  that every mutation of an item bumps its `version`, which `VersionContractTests` holds the port
+  to: it replays every recorded engine call and every stream scenario and fails when a visible item
+  changes between two states without a new version. `seq` alone may change (a tail reconcile
+  renumbers it); no row draws it.
 - **Nothing walks the rows on the main actor.** SwiftUI compares every stored `Equatable` property
   of a view it updates, field by field into structs, and the setter of an `@Observable` property
   compares old and new with `==`. A `[TranscriptRow]` held in either place is walked in full on every
@@ -367,6 +380,35 @@ How much to trust them:
   how SwiftUI renders a tall view that changes 30 times a second. Splitting a long reply into several
   rows would bound it.
 
+### The chat screens
+
+`ChatListScreen` (`HermieUI/ChatList`) and `ChatScreen` (`HermieUI/Chat`) fill the shell's `chatList`
+and `chat` seams. Both read the session from `LiveGateway` in the environment.
+
+- **Per delta, the main actor assigns two references.** The session publishes one `ChatSnapshot`
+  per frame into `ChatModel`, whose `snapshot` is observed by hand so the `@Observable` setter does
+  not compare two transcripts. `ChatFeed` watches the snapshot's `revision`, builds rows in a
+  `ChatRowPipeline` actor (`TranscriptRowBuilder`, Markdown included) and assigns them as one
+  `TranscriptListItems`. Only `ChatTranscript` reads the rows; the title, the banners and the
+  composer do not change with a delta.
+- **Opening.** `GatewaySession.open` hydrates in full, so the feed calls it only when the chat is
+  cold, cached or failed and the socket is ready; a failed open is tried again once per return of
+  the connection and by "Try again". The banner over both screens comes from the session's status,
+  never from a chat's `stale`, and waits a moment before it shows.
+- **History** loads through `TranscriptListState.onNearTop` and `ChatModel.loadOlder`, one page at a
+  time, until the answer is not `grew`.
+- **Read marks** move while the newest row is on screen and the window is in front, and once more
+  when the screen goes away.
+- **The composer slot.** `ChatScreen(chat:actions:composer:)` places the caller's composer with
+  `safeAreaInset`; `ChatComposerContext` hands it the model and the session. The default,
+  `ComposerPlaceholder`, is a disabled field: the chat is readable, not writable. `actions` builds
+  the rows' `TranscriptItemActions` once per opened chat (answering approvals and clarifies).
+
+`ChatScreenUITests` (in `HermieShellUITests`) runs the app against the fake gateway, which
+`test.sh --ui` starts on the Mac: it opens a chat, streams a reply into it and fails if any row
+that was on screen before the stream was drawn again. It reads the render counts and sends the
+prompt through `ChatTestProbe`, which exists only in a debug build launched by a UI test.
+
 ### The lab
 
 `TranscriptLabView` (`HermieUI/Debug`, debug builds only) is the spike as a screen. It shows the
@@ -438,8 +480,8 @@ session token, native PKCE sign-in without a web view through rotation and revoc
 ticket minting, redirect refusal between the gateway and a second local listener, and the plugin
 routes, the WebSocket connection, and the session runtime (`SessionRuntimeIntegrationTests`: a cold
 start from the cache, a streamed turn, an approval, a socket dropped mid-turn, history paging). UI
-smoke tests on the simulator will use a fake gateway started by
-the test script on the host.
+smoke tests on the simulator use a fake gateway that `test.sh --ui` starts on the host
+(`ChatScreenUITests`).
 
 To try the fake gateway by hand:
 
