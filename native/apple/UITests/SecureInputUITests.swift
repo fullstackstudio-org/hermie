@@ -126,7 +126,7 @@ final class SecureInputUITests: XCTestCase {
         // toolchain; "nearly passed" is the system's secondary colour.
         let clipped = issue.auditType == .contrast && issue.element.map { !visible.contains($0.frame) } == true
         let tolerated =
-          clipped || issue.auditType == .dynamicType
+          clipped || issue.auditType == .dynamicTypeCheck
           || (issue.auditType == .contrast && issue.compactDescription.localizedCaseInsensitiveContains("nearly passed"))
         if tolerated {
           print("[secure-input-ui] audit (tolerated) \(line)")

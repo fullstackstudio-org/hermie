@@ -307,7 +307,7 @@ final class TranscriptListUITests: XCTestCase {
         // An element only partly inside the scroll view is measured against
         // the edge that clips it; it is audited whole on the next page.
         let clipped =
-          (issue.auditType == .contrast || issue.auditType == .textClipped)
+          (issue.auditType == .contrast || issue.auditType == .textClippedCheck)
           && issue.element.map { !visible.contains($0.frame) } == true
         if clipped || Self.toleratedAuditIssue(issue) {
           self.record("audit (tolerated) \(line)")
@@ -334,7 +334,7 @@ final class TranscriptListUITests: XCTestCase {
   private static func toleratedAuditIssue(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
     #if os(iOS)
       // The Dynamic Type audit exists on iOS only.
-      if issue.auditType == .dynamicType { return true }
+      if issue.auditType == .dynamicTypeCheck { return true }
     #endif
     return issue.auditType == .contrast && issue.compactDescription.localizedCaseInsensitiveContains("nearly passed")
   }

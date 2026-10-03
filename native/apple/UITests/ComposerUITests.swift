@@ -102,9 +102,11 @@ final class ComposerUITests: XCTestCase {
   // MARK: The keyboard alone (iPad)
 
   func testAHardwareKeyboardSendsWithReturnAddsALineWithShiftReturnAndStopsWithEsc() throws {
-    guard UIDevice.current.userInterfaceIdiom == .pad else {
-      throw XCTSkip("Hardware-keyboard rules are tested on the iPad.")
-    }
+    #if os(iOS)
+      guard UIDevice.current.userInterfaceIdiom == .pad else {
+        throw XCTSkip("Hardware-keyboard rules are tested on the iPad and the Mac.")
+      }
+    #endif
     // Without the rows: on the iPad a TranscriptList with a bottom inset can
     // spin in layout (see the handoff); the keys are what this test is about.
     let app = launchComposer(["-HermieLabHideTranscript", "YES"])
@@ -229,7 +231,7 @@ final class ComposerUITests: XCTestCase {
       // every text on this toolchain, and "nearly passed" is the system's own
       // secondary label colour.
       let tolerated =
-        issue.auditType == .dynamicType
+        issue.auditType == .dynamicTypeCheck
         || (issue.auditType == .contrast && issue.compactDescription.localizedCaseInsensitiveContains("nearly passed"))
       if tolerated {
         print("[composer-ui] audit (tolerated) \(line)")
