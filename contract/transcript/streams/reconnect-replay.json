@@ -1041,7 +1041,7 @@
           },
           {
             "item": {
-              "id": "r:12",
+              "id": "f:10000",
               "kind": "user",
               "origin": "history",
               "rowId": 12,
@@ -1049,7 +1049,7 @@
               "text": "explain the math behind the retry budget",
               "ts": 1790000000,
               "turnId": "51682e94d1e94ee681680e6d83723f15",
-              "version": 0
+              "version": 1
             },
             "presentation": "full"
           },
@@ -1216,7 +1216,7 @@
           },
           {
             "item": {
-              "id": "r:12",
+              "id": "f:10000",
               "kind": "user",
               "origin": "history",
               "rowId": 12,
@@ -1224,7 +1224,7 @@
               "text": "explain the math behind the retry budget",
               "ts": 1790000000,
               "turnId": "51682e94d1e94ee681680e6d83723f15",
-              "version": 0
+              "version": 1
             },
             "presentation": "full"
           },
@@ -1436,7 +1436,7 @@
           },
           {
             "item": {
-              "id": "r:12",
+              "id": "f:10000",
               "kind": "user",
               "origin": "history",
               "rowId": 12,
@@ -1444,7 +1444,7 @@
               "text": "explain the math behind the retry budget",
               "ts": 1790000000,
               "turnId": "51682e94d1e94ee681680e6d83723f15",
-              "version": 0
+              "version": 1
             },
             "presentation": "full"
           },
@@ -1494,7 +1494,7 @@
       "9": "o:7000",
       "10": "a:8000",
       "11": "t:tool-a2fedc71",
-      "12": "r:12",
+      "12": "f:10000",
       "13": "a:11000"
     },
     "byToolId": {
@@ -1572,6 +1572,17 @@
         },
         "version": 9
       },
+      "f:10000": {
+        "id": "f:10000",
+        "kind": "user",
+        "origin": "history",
+        "rowId": 12,
+        "seq": 10000,
+        "text": "explain the math behind the retry budget",
+        "ts": 1790000000,
+        "turnId": "51682e94d1e94ee681680e6d83723f15",
+        "version": 1
+      },
       "o:7000": {
         "id": "o:7000",
         "kind": "user",
@@ -1594,17 +1605,6 @@
         "text": "Introduce yourself in one line.",
         "ts": 1789999400,
         "version": 1
-      },
-      "r:12": {
-        "id": "r:12",
-        "kind": "user",
-        "origin": "history",
-        "rowId": 12,
-        "seq": 10000,
-        "text": "explain the math behind the retry budget",
-        "ts": 1790000000,
-        "turnId": "51682e94d1e94ee681680e6d83723f15",
-        "version": 0
       },
       "r:2": {
         "id": "r:2",
@@ -1730,7 +1730,7 @@
       "o:7000",
       "a:8000",
       "t:tool-a2fedc71",
-      "r:12",
+      "f:10000",
       "a:11000"
     ],
     "resolvedSessionId": "stored-researcher-45a8698b",
@@ -3028,6 +3028,7 @@
           "payload": {},
           "seq": 11,
           "session_id": "runtime-4a31c816",
+          "turn_id": "51682e94d1e94ee681680e6d83723f15",
           "type": "message.start"
         },
         1790000020000
@@ -3043,6 +3044,7 @@
           },
           "seq": 12,
           "session_id": "runtime-4a31c816",
+          "turn_id": "51682e94d1e94ee681680e6d83723f15",
           "type": "message.delta"
         },
         1790000021000
@@ -3058,6 +3060,7 @@
           },
           "seq": 13,
           "session_id": "runtime-4a31c816",
+          "turn_id": "51682e94d1e94ee681680e6d83723f15",
           "type": "message.delta"
         },
         1790000022000
@@ -3073,6 +3076,7 @@
           },
           "seq": 14,
           "session_id": "runtime-4a31c816",
+          "turn_id": "51682e94d1e94ee681680e6d83723f15",
           "type": "message.delta"
         },
         1790000023000
@@ -3088,6 +3092,7 @@
           },
           "seq": 15,
           "session_id": "runtime-4a31c816",
+          "turn_id": "51682e94d1e94ee681680e6d83723f15",
           "type": "message.delta"
         },
         1790000024000
@@ -3103,6 +3108,7 @@
           },
           "seq": 16,
           "session_id": "runtime-4a31c816",
+          "turn_id": "51682e94d1e94ee681680e6d83723f15",
           "type": "message.delta"
         },
         1790000025000
@@ -3118,6 +3124,7 @@
           },
           "seq": 17,
           "session_id": "runtime-4a31c816",
+          "turn_id": "51682e94d1e94ee681680e6d83723f15",
           "type": "message.delta"
         },
         1790000026000
@@ -3149,6 +3156,7 @@
           },
           "seq": 18,
           "session_id": "runtime-4a31c816",
+          "turn_id": "51682e94d1e94ee681680e6d83723f15",
           "type": "message.complete"
         },
         1790000027000
