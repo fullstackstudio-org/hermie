@@ -78,7 +78,9 @@ const SAMPLE = {
   total: MARKER,
   detail: MARKER,
   problem: MARKER,
-  query: MARKER
+  query: MARKER,
+  lines: MARKER,
+  longest: MARKER
 }
 
 describe('the web-only strings', () => {
