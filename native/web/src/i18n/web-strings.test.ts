@@ -66,7 +66,8 @@ const SAMPLE = {
   reason: MARKER,
   date: MARKER,
   code: MARKER,
-  method: MARKER
+  method: MARKER,
+  query: MARKER
 }
 
 describe('the web-only strings', () => {
