@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@hermes/shared": "*",
-    "@noble/hashes": "2.4.0"
+    "@noble/hashes": "2.5.0"
   },
   "devDependencies": {
     "@hermie/fake-gateway": "*",

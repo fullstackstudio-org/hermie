@@ -30,7 +30,7 @@
     "./preprocess": "./src/preprocess.ts"
   },
   "dependencies": {
-    "highlight.js": "^11.12.0",
-    "marked": "^18.0.13"
+    "highlight.js": "^11.13.0",
+    "marked": "^18.4.2"
   }
 }
